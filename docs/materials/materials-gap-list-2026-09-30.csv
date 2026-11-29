@@ -1,0 +1,8 @@
+# STUB — this data file was moved to Google Drive (housekeeper, 2026-10-05)
+
+Original: `claude/materials/materials-gap-list-2026-09-30.csv` (70,086 bytes, CRLF line endings). 416 lines: missing visual reference assets, 36 ranked families plus entity rows (companion to the archived materials-gap-report).
+
+Drive folder: "Peppermint Project Archive" → 05 data files (1-4a1g-J_41k4iRkII3T9W2DxOS6OMOOI)
+Drive id(s) (parts, concatenate in order): 1fsAw7TR4FTcpxkenvlbO3R09K0GCmQxs, 12hYOOM3eKH3Yu-QpKFjQ513zoIbN99TD
+
+To read it: mcp__Google_Drive__download_file_content with each id, base64-decode, concatenate in order. The Drive copy uses LF line endings; content is otherwise byte-identical (verified). Logged in `claude/housekeeping/index-2026-10-05.md`.

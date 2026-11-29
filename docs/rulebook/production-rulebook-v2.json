@@ -1,0 +1,40 @@
+{
+  "ARCHIVED_STUB": "Moved to Google Drive on 2026-10-02 to free project space. The Lovable database is the live source of truth for the rulebook; the human-readable version stays in the project at claude/rulebook/production-rulebook-v2.md.",
+  "summary": "Production Rulebook v2 draft: 90 feasibility rules, 25 conflicts, render guardrails, vendor profiles (111,996 bytes)",
+  "drive_folder": "https://drive.google.com/drive/folders/1-4a1g-J_41k4iRkII3T9W2DxOS6OMOOI",
+  "parts_in_order": [
+    "18xW3N97UpG03P0WGu84_JastNeibynFD",
+    "1DU0prKqdB0J9fh8qXuALRCYuEvobIUFX",
+    "1AVB0QZYMypj8OshTni8KmNLhz4P8hu9U"
+  ],
+  "how_to_restore": "Download each part (Google Drive download tool, base64), decode, concatenate part1+part2+part3 byte-for-byte. Individual parts are not valid JSON on their own.",
+  "SUPERSEDED_VALUES_2026_10_08": {
+    "note": "House Spec v2 (Austin, 2026-10-08). The archived Drive JSON still carries the retired 0.6 mm values for PR2-FOIL-01, PR2-FOIL-02 and PR2-RAISED-01; read these overrides on restore. Human-readable rules updated in production-rulebook-v2.md.",
+    "PR2-FOIL-01": {
+      "tier": "CONFIRM",
+      "target_line_mm": 0.15,
+      "min_line_mm": 0.1,
+      "min_line_pt": 0.28,
+      "below_floor": "PAY-ATTENTION flag + precedent check, never a block"
+    },
+    "PR2-FOIL-02": {
+      "tier": "CONFIRM",
+      "target_gap_mm": 0.25,
+      "min_gap_mm": 0.15,
+      "status": "draft_pending_partner"
+    },
+    "PR2-RAISED-01": {
+      "tier": "CONFIRM",
+      "target_line_mm": 0.3,
+      "min_line_mm": 0.17,
+      "min_gap_mm": 0.17,
+      "precedent": "PP-2026-0048"
+    },
+    "PR2-LP-02": {
+      "line_mm": 0.15,
+      "min_line_mm": 0.1,
+      "reversed_line_mm": 0.3
+    },
+    "fidelity_policy": "claude/policies/art-fidelity-and-distillation.md"
+  }
+}

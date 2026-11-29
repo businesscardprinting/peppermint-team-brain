@@ -1,0 +1,16 @@
+# Review Desk = quality control after the fact (Austin, 2026-10-05)
+
+Owner: Austin. Applies to every agent and person who uses or feeds `/admin/prepress-review` (Orders Autopilot / Prepress Desk, Tom, Aurora, Bailey, Francis, Austin). Read with standing overrides "Team V2" item 2 (proofs go out on the Pressman pass, never on a hold).
+
+Austin, 5 Oct evening, on PP-2026-0756 (Mac @ Bear Six) and PP-2026-0744 (Alyssa): "We're sending the automated proofs directly to the client so they get it quickly, and then we're having this human review that is due within 24 hours. It's not holding up the project from moving forward… This is an after-the-fact quality control exercise… I don't have the other contextual information I need to make the decision."
+
+## Rules
+1. **The desk never holds a job.** Proofs and print files go out after the Pressman pass. The grader's check is QC after the fact, due within 24 h. The desk must say this in plain words at the top of every item ("Customer has had this proof since …. Nothing is waiting on you.").
+2. **Anyone on the team may grade:** Tom, Aurora, Bailey, Francis, Austin. Designer grades count for training per `feedback_grader_authority`; others still save.
+3. **The fix window is long, use it.** Hank's queue is about 10 days from submission; the press run is half a day to a day at the end. Until the job is actually on press, files can be repaired or swapped for free. Each item shows: "Not at the factory yet. Any fix is free." / "At <vendor> since <date>. Files can still be swapped until about <date>." / "Probably on press. Fixes now mean a reprint." Hank = 9 days; other vendors 3 days by default (admin-editable). Work the queue by fix-window urgency first.
+4. **A grader must see everything in one place:** full customer name + company, order and quote, a timeline (paid → proof sent → customer approved → print files made → sent to vendor → on press → shipped), the customer's source art, the proof, every master SVG and per-finish plate with Open (browser) and Download (Affinity/Illustrator), and the spec as readable rows.
+5. **Orders Autopilot / Prepress Desk:** on every `proof.upload` with review and every package publish, pass the files explicitly in `files`: customer source (`role:'source'`, from `order_source_files`), each master SVG (`master_svg`), each finish plate (`package_file` with `process`), plus `spec_snapshot`, a non-empty `pressman_report.checks[]`, and `text_check` rows (field / source / proof) for names, titles, phones, emails, URLs. PRR-2 also hydrates these server-side, but don't rely on it: a desk item without source and master is unusable.
+6. **Fix after the customer has the proof:** invisible fix and not yet approved → silent `proof.replace_file`; visible fix → new proof version with a one-line "we tightened X" note; already at the vendor → swap the files with the vendor inside the fix window, no customer message unless the look changes.
+
+## Build
+PRR-2 (Lovable, sent 2026-10-05 17:3x UTC, `umsg_01m46hqydmfe79dpk6we3tj8wn`): server-side hydration, status strip, timeline, fix window, side pickers, file Open/Download, Bailey access. Prompt: `claude/user-feedback/lovable-prompt-PRR-2-review-desk-context.md`. Not live until Austin publishes.

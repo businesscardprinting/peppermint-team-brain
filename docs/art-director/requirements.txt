@@ -1,0 +1,13 @@
+# pip install -r requirements.txt --break-system-packages
+opencv-python-headless
+numpy
+scipy
+scikit-image
+cairosvg
+lxml
+svgelements
+skia-pathops
+potracer
+uharfbuzz
+fonttools
+brotli

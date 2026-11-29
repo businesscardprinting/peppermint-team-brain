@@ -1,0 +1,8 @@
+# STUB — this data file was moved to Google Drive (housekeeper, 2026-10-05)
+
+Original: `claude/competitors/market-comps-2026-10.csv` (69,966 bytes, CRLF line endings). 258 lines: Oct 1 2026 competitor price comps by product_key and quantity (std_16pt through metal).
+
+Drive folder: "Peppermint Project Archive" → 05 data files (1-4a1g-J_41k4iRkII3T9W2DxOS6OMOOI)
+Drive id(s) (parts, concatenate in order): 1QNpE9s20bha2Z0h9HP-Xp02EIN8JmlkI, 1yNHVz9V_YxOyyNj-hxxN7xTjI6flJR-F
+
+To read it: mcp__Google_Drive__download_file_content with each id, base64-decode, concatenate in order. The Drive copy uses LF line endings; content is otherwise byte-identical (verified). Logged in `claude/housekeeping/index-2026-10-05.md`.

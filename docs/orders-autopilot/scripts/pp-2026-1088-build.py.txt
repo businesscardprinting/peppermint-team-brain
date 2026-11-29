@@ -1,0 +1,423 @@
+# PP-2026-1088 build (run 359 fork P2). Inputs: ../src/mask_gold.pbm + mask_silver.pbm (from Recraft crisp_upscale 4x of the QR-1915 proof v2 front crop, colour-split L>95, R-B>35 = gold), ../src/ref_back.png (approved back), fonts from npm @fontsource cinzel/montserrat/cormorant-garamond (woff->ttf), logo_dark.svg = claude/brand/peppermint-logo-dark.svg, photo_comp.png (front master warped onto blank NB Pro plinth scene job b9128bb8). Run build.py, pressman.py, proof.py. pip: svgelements pymupdf img2pdf cairosvg scikit-image; apt potrace.
+# ===== glyphs.py =====
+from fontTools.ttLib import TTFont
+from fontTools.pens.recordingPen import RecordingPen
+from fontTools.pens.boundsPen import BoundsPen
+FD='/home/claude/run359/p2/fonts/'
+_cache={}
+def font(name):
+    if name not in _cache:
+        f=TTFont(FD+name+'.ttf'); _cache[name]=(f,f.getGlyphSet(),f.getBestCmap(),f['head'].unitsPerEm)
+    return _cache[name]
+def glyph(name,ch):
+    f,gs,cm,upm=font(name); g=cm[ord(ch)]
+    from fontTools.pens.recordingPen import DecomposingRecordingPen; rp=DecomposingRecordingPen(gs); gs[g].draw(rp); bp=BoundsPen(gs); gs[g].draw(bp)
+    return rp.value, bp.bounds, gs[g].width, upm
+def rec_to_d(rec, ox, base, s):
+    from fontTools.pens.svgPathPen import SVGPathPen
+    from fontTools.pens.transformPen import TransformPen
+    from fontTools.pens.recordingPen import RecordingPen as _RP
+    sp=SVGPathPen(None, ntos=lambda v: '%.3f'%v); tp=TransformPen(sp,(s,0,0,-s,ox,base))
+    rp=_RP(); rp.value=rec; rp.replay(tp)
+    return sp.getCommands()
+def _old_rec_to_d(rec, ox, base, s):
+    """font units -> page coords y-down: x=ox+X*s, y=base-Y*s. returns svg path d"""
+    T=lambda p:(ox+p[0]*s, base-p[1]*s)
+    d=[]; cur=None
+    for op,args in rec:
+        if op=='moveTo': cur=args[0]; d.append('M%.3f %.3f'%T(args[0]))
+        elif op=='lineTo': cur=args[0]; d.append('L%.3f %.3f'%T(args[0]))
+        elif op=='curveTo': cur=args[-1]; d.append('C'+' '.join('%.3f %.3f'%T(p) for p in args))
+        elif op=='qCurveTo':
+            pts=list(args); start=cur
+            for i in range(len(pts)-1):
+                c=pts[i]; e=pts[i+1] if i==len(pts)-2 else ((pts[i][0]+pts[i+1][0])/2,(pts[i][1]+pts[i+1][1])/2)
+                c1=(start[0]+2/3*(c[0]-start[0]),start[1]+2/3*(c[1]-start[1])); c2=(e[0]+2/3*(c[0]-e[0]),e[1]+2/3*(c[1]-e[1]))
+                d.append('C'+' '.join('%.3f %.3f'%T(p) for p in (c1,c2,e))); start=e
+            cur=start
+        elif op in ('closePath','endPath'): d.append('Z')
+    return ' '.join(d)
+def set_line(fontname, text, x0, x1, ytop, ybot):
+    """fit text ink box exactly to (x0..x1, ytop..ybot) in page units; uniform tracking. returns list of path d, size info"""
+    gl=[glyph(fontname,ch) for ch in text]
+    ymax=max(b[3] for r,b,w,u in gl if b); ymin=min(b[1] for r,b,w,u in gl if b); upm=gl[0][3]
+    s=(ybot-ytop)/(ymax-ymin)
+    base=ytop+ymax*s
+    # natural positions
+    xs=[];x=0
+    for r,b,w,u in gl: xs.append(x); x+=w
+    first=gl[0][1][0]; lastb=gl[-1][1]; nat_ink=(xs[-1]+lastb[2])-first
+    tr=((x1-x0)/s-nat_ink)/(len(text)-1)
+    ds=[]
+    for i,(r,b,w,u) in enumerate(gl):
+        if not b: continue
+        ox=x0+(xs[i]+i*tr-first)*s
+        ds.append(rec_to_d(r,ox,base,s))
+    return ds, dict(size_pt=s*upm, track_em=tr/upm, base=base, s=s)
+# ===== build.py =====
+#!/usr/bin/env python3
+"""PP-2026-1088 Rory Cambra @ The Dial Market Source: proof v1 + plates v01 (run 359 fork P2).
+Front = the logo Rory approved on quote proof v2 (QR-2026-1915, our Lane-4 rebuild of his AI mockup), Recraft crisp-upscaled 4x
+and potrace'd per foil colour; dial ticks + side rules trued up as straight geometry. Back = Option A re-set as real type
+(Montserrat / Cormorant Garamond italic), every line fitted to the approved proof's ink box. Plates K100 vector, no fonts, no images.
+"""
+import os, json, math, subprocess
+import numpy as np
+from PIL import Image
+from scipy import ndimage as ndi
+import svgelements as se
+from reportlab.pdfgen import canvas
+from reportlab.lib.colors import CMYKColor
+from glyphs import set_line
+
+D = os.path.dirname(os.path.abspath(__file__)); SRC = os.path.join(D, '../src'); OUT = os.path.join(D, 'out'); os.makedirs(OUT, exist_ok=True)
+ON = 'PP-2026-1088'; V = 'v01'
+IN = 72.0; W, H = 3.5 * IN, 2.0 * IN; B = 4.5  # 1/16 in bleed
+K = W / 3904.0  # upscaled ref px -> pt
+R_CORNER = 0.125 * IN
+
+def potrace_paths(mask, name):
+    pbm = os.path.join(OUT, f'_{name}.pbm'); svg = os.path.join(OUT, f'_{name}.svg')
+    Image.fromarray(np.where(mask, 0, 255).astype(np.uint8)).save(pbm)
+    subprocess.run(['potrace', pbm, '-s', '-o', svg, '-t', '4', '-a', '1.0', '-O', '0.2', '--flat'], check=True)
+    doc = se.SVG.parse(svg, reify=True); ds = []
+    for el in doc.elements():
+        if isinstance(el, se.Path):
+            p = se.Path(el); p.reify()
+            # potrace svg is in pt with width=3904pt -> user units == px
+            p = p * se.Matrix(f'scale({K*0.75})'); ds.append(p.d())  # svgelements reads pt user units as px*4/3
+    return ds
+
+def capsule(cx, cy, ux, uy, L, w):
+    vx, vy = -uy, ux; r = w / 2; h = L / 2 - r
+    a = (cx + ux * h + vx * r, cy + uy * h + vy * r); b = (cx - ux * h + vx * r, cy - uy * h + vy * r)
+    c = (cx - ux * h - vx * r, cy - uy * h - vy * r); d = (cx + ux * h - vx * r, cy + uy * h - vy * r)
+    f = lambda p: f'{p[0]:.3f} {p[1]:.3f}'
+    return f'M{f(a)} L{f(b)} A{r:.3f} {r:.3f} 0 0 1 {f(c)} L{f(d)} A{r:.3f} {r:.3f} 0 0 1 {f(a)} Z'
+
+def rect(x0, y0, x1, y1): return f'M{x0:.3f} {y0:.3f} L{x1:.3f} {y0:.3f} L{x1:.3f} {y1:.3f} L{x0:.3f} {y1:.3f} Z'
+
+def rrect(x0, y0, x1, y1, r):
+    return (f'M{x0+r:.3f} {y0:.3f} L{x1-r:.3f} {y0:.3f} A{r} {r} 0 0 1 {x1:.3f} {y0+r:.3f} L{x1:.3f} {y1-r:.3f} A{r} {r} 0 0 1 {x1-r:.3f} {y1:.3f} '
+            f'L{x0+r:.3f} {y1:.3f} A{r} {r} 0 0 1 {x0:.3f} {y1-r:.3f} L{x0:.3f} {y0+r:.3f} A{r} {r} 0 0 1 {x0+r:.3f} {y0:.3f} Z')
+
+rep = {}
+# ---------------- FRONT ----------------
+gold = np.array(Image.open(os.path.join(SRC, 'mask_gold.pbm'))) == 0
+silver = np.array(Image.open(os.path.join(SRC, 'mask_silver.pbm'))) == 0
+lab, n = ndi.label(gold)
+geo_ds = []; ticks = []; rules = []
+for i in range(1, n + 1):
+    ys, xs = np.where(lab == i); area = len(xs)
+    if area < 1500:  # dial ticks
+        cx, cy = xs.mean(), ys.mean(); cov = np.cov(np.vstack([xs - cx, ys - cy])); ev, evec = np.linalg.eigh(cov)
+        ux, uy = evec[:, 1]; proj = (xs - cx) * ux + (ys - cy) * uy; L = proj.max() - proj.min() + 1; w = area / L
+        geo_ds.append(capsule(cx * K, cy * K, ux, uy, L * K, w * K)); ticks.append(round(w * K * 25.4 / 72, 3))
+        gold[lab == i] = False
+    elif (xs.max() - xs.min()) > 8 * (ys.max() - ys.min()):  # side rules
+        y0, y1 = ys.min(), ys.max() + 1
+        geo_ds.append(rect(xs.min() * K, y0 * K, (xs.max() + 1) * K, y1 * K)); rules.append(round((y1 - y0) * K * 25.4 / 72, 3))
+        gold[lab == i] = False
+rep['front'] = dict(tick_width_mm=ticks, rule_height_mm=rules)
+FRONT_GOLD = potrace_paths(gold, 'front_gold') + geo_ds
+FRONT_SILVER = potrace_paths(silver, 'front_silver')
+FRONT_BLACK = [rect(-B, -B, W + B, H + B)]
+
+# ---------------- BACK (measurements in inches from the approved quote proof v2, Option A) ----------------
+I = lambda v: v * IN
+BACK_BLACK = []; BACK_BLACK_EO = []; BACK_GOLD = []
+ds, i1 = set_line('montserrat-500', 'RORY CAMBRA', I(0.9073), I(2.5891), I(0.3012), I(0.4375)); BACK_BLACK += ds
+ds, i2 = set_line('cormorant-garamond-500-italic', 'Founder', I(1.5635), I(1.9401), I(0.5630), I(0.6527)); FOUNDER = ds
+FOUNDER_SW = 0.07 / 25.4 * IN  # thicken locally: hairlines 0.04 -> ~0.11 mm (House Spec v2 floor 0.1)
+ds, i3 = set_line('montserrat-500', 'THE DIAL MARKET SOURCE™', I(0.7638), I(2.6967), I(0.8105), I(0.8678)); BACK_BLACK += ds
+band_y0, band_y1 = I(1.0579), I(1.3412)
+eo = [rect(-B, band_y0, W + B, band_y1)]
+ds, i4 = set_line('montserrat-500', 'C: [phone removed]', I(0.6670), I(1.4452), I(1.1655), I(1.2300)); eo += ds
+ds, i5 = set_line('montserrat-500', 'E: rlcambra@gmail.com', I(1.6890), I(2.8222), I(1.1619), I(1.2480)); eo += ds
+BACK_BLACK_EO = [' '.join(eo)]
+DIV_W = 0.2 / 25.4 * IN; dcx = I((1.5635 + 1.5671) / 2)
+BACK_GOLD.append(rect(dcx - DIV_W / 2, I(1.1511), dcx + DIV_W / 2, I(1.2623)))
+ds, i6 = set_line('montserrat-500-italic', 'PRIVATE WATCH SOURCING', I(0.9575), I(2.5282), I(1.5707), I(1.6209)); BACK_BLACK += ds
+RULE_H = 0.2 / 25.4 * IN; ry = I((1.5922 + 1.5994) / 2)
+for x0, x1 in ((0.5989, 0.8212), (2.6788, 2.8975)): BACK_GOLD.append(rect(I(x0), ry - RULE_H / 2, I(x1), ry + RULE_H / 2))
+rep['back'] = {k: dict(size_pt=round(v['size_pt'], 2), track_em=round(v['track_em'], 4)) for k, v in
+               (('name', i1), ('founder', i2), ('company', i3), ('phone', i4), ('email', i5), ('pws', i6))}
+rep['back']['founder_added_stroke_mm'] = 0.07
+rep['back']['divider_mm'] = 0.2; rep['back']['rules_mm'] = 0.2
+rep['back']['band_in'] = [1.0579, 1.3412]
+CUT = [rrect(0, 0, W, H, R_CORNER)]
+
+# ---------------- emit ----------------
+def pdf(path, groups, stroke=False):
+    PW, PH = W + 2 * B, H + 2 * B
+    c = canvas.Canvas(path, pagesize=(PW, PH)); c.setTitle(os.path.basename(path)); c.setAuthor('Peppermint Prepress')
+    k = CMYKColor(0, 0, 0, 1)
+    for grp in groups:
+        ds, evenodd = grp[0], grp[1]; fsw = grp[2] if len(grp) > 2 else 0
+        for d in ds:
+            p = se.Path(d); p.reify()
+            pp = c.beginPath()
+            for seg in p:
+                T = lambda pt: (pt.x + B, PH - (pt.y + B))
+                if isinstance(seg, se.Move): pp.moveTo(*T(seg.end))
+                elif isinstance(seg, se.Close): pp.close()
+                elif isinstance(seg, se.Line): pp.lineTo(*T(seg.end))
+                elif isinstance(seg, se.CubicBezier): pp.curveTo(*T(seg.control1), *T(seg.control2), *T(seg.end))
+                elif isinstance(seg, se.QuadraticBezier):
+                    s0, cc, e = seg.start, seg.control, seg.end
+                    c1 = se.Point(s0.x + 2/3*(cc.x-s0.x), s0.y + 2/3*(cc.y-s0.y)); c2 = se.Point(e.x + 2/3*(cc.x-e.x), e.y + 2/3*(cc.y-e.y))
+                    pp.curveTo(*T(c1), *T(c2), *T(e))
+                elif isinstance(seg, se.Arc):
+                    for cb in seg.as_cubic_curves(): pp.curveTo(*T(cb.control1), *T(cb.control2), *T(cb.end))
+            if stroke:
+                c.setStrokeColor(k); c.setLineWidth(0.25); c.drawPath(pp, stroke=1, fill=0)
+            elif fsw:
+                c.setFillColor(k); c.setStrokeColor(k); c.setLineWidth(fsw); c.setLineJoin(1); c.setLineCap(1); c.drawPath(pp, stroke=1, fill=1, fillMode=1)
+            else:
+                c.setFillColor(k); c.drawPath(pp, stroke=0, fill=1, fillMode=0 if evenodd else 1)
+    c.showPage(); c.save()
+    import pymupdf
+    d = pymupdf.open(path); pg = d[0]
+    pg.set_trimbox(pymupdf.Rect(B, B, B + W, B + H)); pg.set_bleedbox(pg.mediabox)
+    t, v = d.xref_get_key(pg.xref, 'Resources')
+    if t == 'xref': d.xref_set_key(int(v.split()[0]), 'Font', 'null')
+    elif t == 'dict': d.xref_set_key(pg.xref, 'Resources/Font', 'null')
+    d.save(path + '.tmp', garbage=3, deflate=True); d.close(); os.replace(path + '.tmp', path)
+
+def svg(path, layers, paper=None, guide=False):
+    PW, PH = W + 2 * B, H + 2 * B
+    o = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{PW/IN:.4f}in" height="{PH/IN:.4f}in" viewBox="0 0 {PW:.3f} {PH:.3f}">']
+    if paper: o.append(f'<rect width="{PW:.3f}" height="{PH:.3f}" fill="{paper}"/>')
+    for lid, groups, col in layers:
+        o.append(f'<g id="{lid}" transform="translate({B} {B})">')
+        for grp in groups:
+            ds, evenodd = grp[0], grp[1]; fsw = grp[2] if len(grp) > 2 else 0
+            for d in ds:
+                if fsw: o.append(f'<path d="{d}" fill="{col}" stroke="{col}" stroke-width="{fsw:.3f}" stroke-linejoin="round"/>'); continue
+                if col == 'stroke': o.append(f'<path d="{d}" fill="none" stroke="#FF00FF" stroke-width="0.35"/>')
+                else: o.append(f'<path d="{d}" fill="{col}" fill-rule="{"evenodd" if evenodd else "nonzero"}"/>')
+        o.append('</g>')
+    o.append('</svg>'); open(path, 'w').write('\n'.join(o))
+
+PL = {
+    'FRONT_1-PMS-BLACK-U': [(FRONT_BLACK, False)],
+    'FRONT_2-HF-CH-104': [(FRONT_GOLD, False)],
+    'FRONT_3-HF-CH-123M': [(FRONT_SILVER, False)],
+    'BACK_1-PMS-BLACK-U': [(BACK_BLACK, False), (BACK_BLACK_EO, True)],
+    'BACK_2-HF-CH-104': [(BACK_GOLD, False), (FOUNDER, False, FOUNDER_SW)],
+}
+names = {}
+for k_, g in PL.items():
+    nm = f'{ON}_{k_}-K100_{V}'; names[k_] = nm
+    pdf(os.path.join(OUT, nm + '.pdf'), g); svg(os.path.join(OUT, nm + '.svg'), [(k_, g, '#000000')])
+nm = f'{ON}_DIE-CUT-R0.125_{V}'; names['DIE'] = nm
+pdf(os.path.join(OUT, nm + '.pdf'), [(CUT, False)], stroke=True); svg(os.path.join(OUT, nm + '.svg'), [('CUT', [(CUT, False)], 'stroke')])
+# masters (screen colours)
+BLACKU, GOLD, SILV, PAPER = '#1C1B1B', '#B8913A', '#B5B6BA', '#F1E9DC'
+svg(os.path.join(OUT, f'{ON}_FRONT_master_{V}.svg'), [('INK-PMS-BLACK-U', PL['FRONT_1-PMS-BLACK-U'], BLACKU), ('FOIL-HF-CH-104', PL['FRONT_2-HF-CH-104'], GOLD),
+     ('FOIL-HF-CH-123M', PL['FRONT_3-HF-CH-123M'], SILV), ('CUT', [(CUT, False)], 'stroke')], paper=PAPER)
+svg(os.path.join(OUT, f'{ON}_BACK_master_{V}.svg'), [('INK-PMS-BLACK-U', PL['BACK_1-PMS-BLACK-U'], BLACKU), ('FOIL-HF-CH-104', PL['BACK_2-HF-CH-104'], GOLD),
+     ('CUT', [(CUT, False)], 'stroke')], paper=PAPER)
+rep['plates'] = names
+json.dump(rep, open(os.path.join(OUT, 'report.json'), 'w'), indent=1); print(json.dumps(rep, indent=1))
+# ===== pressman.py =====
+import pymupdf, numpy as np, json, io
+from PIL import Image
+from scipy import ndimage as ndi
+from skimage.morphology import skeletonize
+ON='PP-2026-1088'; rep=json.load(open('out/report.json')); res={}
+def render(n,dpi=2400):
+    d=pymupdf.open(f'out/{n}.pdf'); pg=d[0]; z=dpi/72
+    pix=pg.get_pixmap(matrix=pymupdf.Matrix(z,z),clip=pg.trimbox,colorspace=pymupdf.csGRAY)
+    return np.frombuffer(pix.samples,np.uint8).reshape(pix.height,pix.width)<128
+for k,n in rep['plates'].items():
+    d=pymupdf.open(f'out/{n}.pdf'); pg=d[0]; raw=b''.join(d.xref_stream(x) for x in pg.get_contents()).decode('latin1')
+    ops=sorted(set(t for t in raw.split() if t in ('k','K','rg','RG','g','G','scn','cs')))
+    kv=sorted(set(l.strip() for l in raw.splitlines() if l.strip().endswith((' k',' K'))))
+    r=dict(fonts=len(pg.get_fonts()),images=len(pg.get_images()),color_ops=ops,k=kv,trim=[round(v,2) for v in pg.trimbox],media=[round(v,2) for v in pg.mediabox])
+    if k not in ('FRONT_1-PMS-BLACK-U','DIE'):
+        m=render(n); dt=ndi.distance_transform_edt(m); sk=skeletonize(m); w=2*dt[sk]*25.4/2400
+        r['line_mm_p1_p5_med']=[round(float(np.percentile(w,1)),3),round(float(np.percentile(w,5)),3),round(float(np.median(w)),3)]
+        # gaps: distance transform of background inside foil bbox
+        if 'HF' in k:
+            ys,xs=np.where(m); inv=~m[ys.min():ys.max()+1, xs.min():xs.max()+1]
+            dtb=ndi.distance_transform_edt(inv); skb=skeletonize(inv); gw=2*dtb[skb]*25.4/2400
+            r['gap_mm_p1']=round(float(np.percentile(gw,1)),3)
+        ys,xs=np.where(m); r['ink_bbox_in_from_trim']=[round(xs.min()/2400,3),round(ys.min()/2400,3),round(3.5-xs.max()/2400,3),round(2-ys.max()/2400,3)]
+    res[k]=r
+# back fidelity vs approved quote proof back (ink + gold), at ref res
+ref=np.asarray(Image.open('../src/ref_back.png').convert('RGB')).astype(int); L=ref.mean(2); RB=ref[...,0]-ref[...,2]
+rgold=(RB>45)&(L<215)&(L>90); rblack=(L<110)&~rgold
+def at(n,shape):
+    m=render(n,dpi=976/3.5).astype(np.uint8)*255; return np.array(Image.fromarray(m).resize((shape[1],shape[0])))>127
+H,W=ref.shape[:2]
+pg_=at(rep['plates']['BACK_2-HF-CH-104'],(H,W)); pb=at(rep['plates']['BACK_1-PMS-BLACK-U'],(H,W))
+inner=np.zeros((H,W),bool); inner[12:H-12,12:W-12]=True
+res['back_iou_gold']=round(float(((pg_&rgold)&inner).sum()/((pg_|rgold)&inner).sum()),4)
+res['back_iou_black']=round(float(((pb&rblack)&inner).sum()/((pb|rblack)&inner).sum()),4)
+json.dump(res,open('out/pressman.json','w'),indent=1); print(json.dumps(res,indent=1))
+# ===== proof.py =====
+#!/usr/bin/env python3
+"""PP-2026-1088 proof v1 sheet + Production Key v01 (customer-facing raster; real Peppermint logo)."""
+import io, os, json, hashlib, sys
+import numpy as np, cairosvg
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+D = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(D, 'out'); ON = 'PP-2026-1088'
+F = '/usr/share/fonts/opentype/inter/'
+fb = lambda s: ImageFont.truetype(F + 'Inter-Bold.otf', s); fr = lambda s: ImageFont.truetype(F + 'Inter-Regular.otf', s); fm = lambda s: ImageFont.truetype(F + 'Inter-Medium.otf', s)
+INK, MUTE, LINE = (32, 30, 30), (110, 104, 98), (220, 214, 206)
+B = 4.5
+
+def logo(h):
+    svg = open(os.path.join(D, 'logo_dark.svg')).read(); w = int(round(h * 1000.6 / 186.28))
+    return Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode(), output_width=w, output_height=h))).convert('RGBA')
+
+def card(master, w_px, rounded=True):
+    svg = open(os.path.join(OUT, master)).read().replace('stroke="#FF00FF"', 'stroke="none"')
+    im = Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode(), output_width=w_px))).convert('RGBA')
+    sc = w_px / 261.0; b = int(round(B * sc)); im = im.crop((b, b, im.width - b, im.height - b))
+    if rounded:
+        from PIL import ImageDraw as ID
+        m = Image.new('L', im.size, 0); ID.Draw(m).rounded_rectangle([0, 0, im.width - 1, im.height - 1], int(round(0.125 / 3.5 * im.width)), fill=255); im.putalpha(m)
+    return im
+
+def plate_thumb(name, w_px, col):
+    svg = open(os.path.join(OUT, name + '.svg')).read()
+    im = Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode(), output_width=w_px, background_color='white'))).convert('RGB')
+    return im
+
+def shadowed(img):
+    pad = 30; can = Image.new('RGBA', (img.width + 2 * pad, img.height + 2 * pad), (0, 0, 0, 0))
+    sh = Image.new('RGBA', can.size, (0, 0, 0, 0)); a = img.split()[3] if img.mode == 'RGBA' else Image.new('L', img.size, 255)
+    shm = Image.new('L', can.size, 0); shm.paste(a, (pad + 6, pad + 12)); sh.putalpha(shm.point(lambda v: v * 70 // 255))
+    can.alpha_composite(sh.filter(ImageFilter.GaussianBlur(14))); can.alpha_composite(img.convert('RGBA'), (pad, pad)); return can
+
+def wrap(d, t, f, mw):
+    out, cur = [], ''
+    for w in t.split():
+        x = (cur + ' ' + w).strip()
+        if d.textlength(x, font=f) <= mw: cur = x
+        else: out.append(cur); cur = w
+    out.append(cur); return out
+
+def proof_sheet():
+    W, H = 2400, 3200
+    S = Image.new('RGB', (W, H), (250, 248, 244)); d = ImageDraw.Draw(S); L, R = 110, W - 110
+    lg = logo(56); S.paste(lg, (L, 70), lg)
+    d.text((R, 72), f'PROOF v1  ·  {ON}', font=fb(44), fill=INK, anchor='ra')
+    d.text((R, 132), 'Rory Cambra  ·  The Dial Market Source  ·  500 cards  ·  12 Nov 2026', font=fr(28), fill=MUTE, anchor='ra')
+    d.line([L, 200, R, 200], fill=LINE, width=3)
+    cw = (R - L - 90) // 2
+    y0 = 250
+    d.text((L, y0), 'FRONT', font=fb(32), fill=INK); d.text((L + 130, y0 + 3), 'matte black · Warm Gold + Matte Silver foil', font=fr(27), fill=MUTE)
+    x2 = L + cw + 90
+    d.text((x2, y0), 'BACK', font=fb(32), fill=INK); d.text((x2 + 110, y0 + 3), 'Option A · gold foil accents', font=fr(27), fill=MUTE)
+    fr_ = shadowed(card(f'{ON}_FRONT_master_v01.svg', cw)); S.paste(fr_, (L - 30, y0 + 50), fr_)
+    bk_ = shadowed(card(f'{ON}_BACK_master_v01.svg', cw)); S.paste(bk_, (x2 - 30, y0 + 50), bk_)
+    y = y0 + 50 + fr_.height + 10
+    d.text((L, y), 'Not actual size. Rounded corners 1/8 in. Gold and silver are real foil; on screen they show flat.', font=fr(24), fill=MUTE); y += 70
+    # finish map: what each pass prints
+    d.text((L, y), 'WHAT EACH PASS PRINTS', font=fb(30), fill=INK); y += 56
+    rows = [('FRONT_1-PMS-BLACK-U', 'Black ink, edge to edge', (28, 27, 27)), ('FRONT_2-HF-CH-104', 'Warm Gold foil: D and dial, crown, rules', (184, 145, 58)),
+            ('FRONT_3-HF-CH-123M', 'Matte Silver foil: T, M, S and name line', (181, 182, 186)), ('BACK_1-PMS-BLACK-U', 'Black ink: type and contact band', (28, 27, 27)),
+            ('BACK_2-HF-CH-104', 'Warm Gold foil: Founder, divider, two rules', (184, 145, 58))]
+    tw = (R - L - 4 * 40) // 5; x = L
+    for nm, lab, col in rows:
+        svg = open(os.path.join(OUT, f'{ON}_{nm}-K100_v01.svg')).read().replace('#000000', '#%02x%02x%02x' % col)
+        bgc = 'white' if col != (181, 182, 186) else '#3a3a3a'
+        if nm == 'FRONT_1-PMS-BLACK-U': bgc = 'white'
+        im = Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode(), output_width=tw, background_color=bgc))).convert('RGB')
+        sc = tw / 261.0; b = int(round(B * sc)); im = im.crop((b, b, im.width - b, im.height - b))
+        S.paste(im, (x, y)); ImageDraw.Draw(S).rectangle([x, y, x + im.width, y + im.height], outline=LINE, width=2)
+        yy = y + im.height + 12
+        for ln in wrap(d, lab, fr(22), tw): d.text((x, yy), ln, font=fr(22), fill=INK); yy += 30
+        x += tw + 40
+    y = y + im.height + 120
+    # spec + changes + check
+    colw = (R - L - 80) // 2
+    d.text((L, y), 'YOUR BUILD', font=fb(30), fill=INK); yy = y + 56
+    spec = [('Size', '3.5 × 2 in, rounded corners (1/8 in)'), ('Paper', 'Hyacinth Superfine, warm white, single sheet, about 20pt'),
+            ('Front', 'Solid PANTONE Black U. Flat hot foil: Warm Gold 104 + Matte Silver 123m'),
+            ('Back', 'PANTONE Black U on warm white. Founder, divider and the two short rules in Warm Gold 104 foil'),
+            ('Finish', 'Flat foil, smooth to the touch, no embossing'), ('Quantity', '500')]
+    for k, v in spec:
+        d.text((L, yy), k, font=fm(25), fill=MUTE)
+        for ln in wrap(d, v, fr(25), colw - 170): d.text((L + 170, yy), ln, font=fr(25), fill=INK); yy += 36
+        yy += 10
+    xr = L + colw + 80; d.text((xr, y), 'WHAT WE CHANGED FOR PRESS', font=fb(30), fill=INK); y2 = y + 56
+    ch = ['Front logo rebuilt as clean foil artwork from the version you approved. Nothing moved.',
+          'Dial markers and the two long rules straightened so they stamp crisp.',
+          'Founder set a touch heavier so its thinnest strokes hold in foil. You won’t see the difference in hand.']
+    for t in ch:
+        for i, ln in enumerate(wrap(d, t, fr(25), colw - 30)): d.text((xr + (0 if i else 0), y2), ('• ' if i == 0 else '  ') + ln, font=fr(25), fill=INK); y2 += 36
+        y2 += 12
+    y = max(yy, y2) + 40
+    d.rectangle([L, y, R, y + 250], fill=(255, 255, 255), outline=LINE, width=2)
+    d.text((L + 30, y + 24), 'Please check', font=fb(28), fill=INK)
+    chk = ['Spelling: RORY CAMBRA · Founder · THE DIAL MARKET SOURCE™ · PRIVATE WATCH SOURCING',
+           'Phone C: [phone removed]   ·   Email E: rlcambra@gmail.com',
+           'Reply with any changes, or click Approve Proof on your order page. Nothing prints until you approve.']
+    yy = y + 76
+    for t in chk: d.text((L + 30, yy), '• ' + t, font=fr(25), fill=INK); yy += 50
+    y = yy + 50
+    ph = Image.open(os.path.join(D, 'photo_comp.png')).convert('RGB'); pw = R - L; avail = H - 150 - y - 50
+    ph = ph.resize((pw, int(pw * ph.height / ph.width)), Image.LANCZOS)
+    if ph.height > avail:
+        top = (ph.height - avail) // 2; ph = ph.crop((0, top, pw, top + avail))
+    d.text((L, y), 'PHOTO SIMULATION  ·  your front, built from the exact print files', font=fb(26), fill=INK); y += 44
+    S.paste(ph, (L, y)); ph.save(os.path.join(OUT, f'{ON}_photo_front_v1.jpg'), quality=90)
+    d.text((L, H - 90), 'Colours on screen are a simulation of ink and foil on paper.', font=fr(22), fill=MUTE)
+    mk = logo(30); d.text((R, H - 90), 'Peppermint  ·  printpeppermint.com', font=fr(22), fill=MUTE, anchor='ra')
+    S.save(os.path.join(OUT, f'{ON}_proof_v1.jpg'), quality=90)
+
+def production_key():
+    rep = json.load(open(os.path.join(OUT, 'report.json'))); pm = json.load(open(os.path.join(OUT, 'pressman.json')))
+    W, H = 2400, 3000
+    S = Image.new('RGB', (W, H), (255, 255, 255)); d = ImageDraw.Draw(S); L, R = 110, W - 110
+    lg = logo(56); S.paste(lg, (L, 70), lg)
+    d.text((R, 72), f'PRODUCTION KEY v01  ·  {ON}', font=fb(44), fill=INK, anchor='ra')
+    d.text((R, 132), 'Plates v01 · K100 vector, no fonts, no images · SVG master, PDF to press', font=fr(28), fill=MUTE, anchor='ra')
+    d.line([L, 200, R, 200], fill=LINE, width=3); y = 240
+    rows = [('Product', 'Business cards, 3.5 × 2 in, rounded corners 1/8 in radius (die line plate)'), ('Quantity', '500'),
+            ('Stock', 'Hyacinth Superfine, warm white, SINGLE sheet ~20pt (20–24pt ok). Not duplexed.'),
+            ('Front', 'PANTONE Black U flood to bleed. Flat hot foil on top: HF-CH-104 Warm Gold (D + dial, crown, rules) and HF-CH-123M Matte Silver (T, M, S, wordmark, TM). No knockout under foil.'),
+            ('Back', 'PANTONE Black U (type + full-width contact band, phone/email knocked out to paper). Flat hot foil HF-CH-104 Warm Gold: Founder, band divider, two short rules (foil over the black band at the divider, no knockout).'),
+            ('Press order', 'Front black → back black → front gold → front silver → back gold → round corners'),
+            ('Impression', 'Flat foil, kiss only. NO emboss / deboss. Back foil must not bite through to the black front.'),
+            ('Bleed', '1/16 in house (front flood and back band bleed)'),
+            ('In-hand', 'No hard date. Customer asked about 21 Nov: not promised. Priority: normal'),
+            ('Approval', 'Customer proof v1 pending')]
+    for k, v in rows:
+        d.text((L, y), k, font=fb(27), fill=INK)
+        for ln in wrap(d, v, fr(27), R - L - 330): d.text((L + 330, y), ln, font=fr(27), fill=INK); y += 42
+        y += 8
+    y += 10; d.line([L, y, R, y], fill=LINE, width=2); y += 26
+    d.text((L, y), 'PLATES', font=fb(28), fill=INK); y += 48
+    for k, n in rep['plates'].items(): d.text((L + 20, y), n + '.pdf', font=fr(26), fill=INK); y += 38
+    y += 16; d.line([L, y, R, y], fill=LINE, width=2); y += 26
+    d.text((L, y), 'PAY-ATTENTION', font=fb(28), fill=(180, 60, 50)); y += 48
+    pa = [f"Back gold 'Founder' (Cormorant italic): thinnest strokes ~0.11 mm after a +0.07 mm local thicken. Under the 0.15 mm target, above the 0.1 mm floor. Plate maker may fatten.",
+          f"Front silver wordmark serif tips ~{pm['FRONT_3-HF-CH-123M']['line_mm_p1_p5_med'][0]} mm (1st pct); front gold dial markers {min(rep['front']['tick_width_mm'])}–{max(rep['front']['tick_width_mm'])} mm, rules {rep['front']['rule_height_mm'][0]} mm.",
+          'Gold and silver never touch (min gap ~0.73 mm): two separate foil passes, normal registration.',
+          'Back contact line ~6.5 pt Montserrat Medium knocked out of black: keep ink film even so counters stay open.',
+          'Smallest black type: PRIVATE WATCH SOURCING ~5.1 pt italic, company line ~5.8 pt.',
+          'Front black is a full flood on uncoated: matte, even, no ghosting from the back foil.']
+    for t in pa:
+        for ln in wrap(d, '• ' + t, fr(26), R - L - 20): d.text((L + 20, y), ln, font=fr(26), fill=INK); y += 38
+        y += 6
+    y += 20; d.text((L, y), 'PLATE PREVIEWS (black = ink / foil)', font=fb(28), fill=INK); y += 50
+    x = L; tw = (R - L - 5 * 30) // 6
+    for k, n in rep['plates'].items():
+        svg = open(os.path.join(OUT, n + '.svg')).read().replace('#FF00FF', '#000000')
+        im = Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode(), output_width=tw, background_color='white'))).convert('RGB')
+        S.paste(im, (x, y)); ImageDraw.Draw(S).rectangle([x, y, x + im.width, y + im.height], outline=LINE, width=2)
+        d.text((x, y + im.height + 8), k, font=fr(19), fill=MUTE); x += tw + 30
+    S.save(os.path.join(OUT, f'{ON}_production_key_v01.jpg'), quality=90)
+
+if __name__ == '__main__':
+    proof_sheet(); production_key()
+    import img2pdf
+    pages = [os.path.join(OUT, f'{ON}_proof_v1.jpg')]
+    pages.append(os.path.join(OUT, f'{ON}_production_key_v01.jpg'))
+    open(os.path.join(OUT, f'{ON}_proof_v1.pdf'), 'wb').write(img2pdf.convert(pages, dpi=200))
+    print(hashlib.sha256(open(os.path.join(OUT, f'{ON}_proof_v1.jpg'), 'rb').read()).hexdigest())

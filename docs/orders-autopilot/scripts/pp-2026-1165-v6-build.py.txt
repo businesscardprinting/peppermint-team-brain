@@ -1,0 +1,45 @@
+# PP-2026-1165 Escapade proof v6 card: logo group (mark + ESCAPADE + LUXURY CREWED CATAMARAN + rule) moved down 1:1.
+import numpy as np, cv2, json, sys
+from PIL import Image
+SRC, OUT = sys.argv[1], sys.argv[2]
+DY = 30                                   # px at 2x (22.68 px/mm) = 1.32 mm
+card = np.array(Image.open(SRC).convert('RGB')).astype(np.float32)
+H, W, _ = card.shape
+NAVY = np.array([13, 22, 52], np.float32)
+dist = np.sqrt(((card - NAVY) ** 2).sum(2))
+boxes = [(540, 135, 1545, 335), (555, 355, 1545, 487), (575, 515, 1525, 566), (255, 592, 1840, 611)]
+grp = np.zeros((H, W), np.uint8)
+for x0, y0, x1, y1 in boxes: grp[y0:y1, x0:x1] = 1
+core = ((dist < 70) & (grp > 0)).astype(np.uint8)
+# keep only connected components that touch a solid-navy core (drops dark-sea pixels)
+n, lab, st, _ = cv2.connectedComponentsWithStats(core, 8)
+keep = np.zeros_like(core)
+for i in range(1, n):
+    if st[i, cv2.CC_STAT_AREA] >= 40: keep[lab == i] = 1
+M = cv2.dilate(keep, np.ones((15, 15), np.uint8)) & cv2.dilate(grp, np.ones((9, 9), np.uint8))
+FAR = cv2.dilate((dist < 110).astype(np.uint8), np.ones((31, 31), np.uint8))
+# background: inpaint the old ink, then add back texture from a nearby band (high-pass) so the water isn't smeared
+bg = cv2.inpaint(card.astype(np.uint8), M * 255, 6, cv2.INPAINT_TELEA).astype(np.float32)
+blur = cv2.GaussianBlur(card, (0, 0), 3)
+hp = card - blur
+donor = np.zeros_like(hp)
+for dy in (-70, 70, -140, 140, -210, 210):
+    sh = np.roll(hp, dy, axis=0); okm = np.roll(FAR, dy, axis=0) == 0
+    fill = (np.abs(donor).sum(2) == 0) & okm
+    donor[fill] = sh[fill]
+bg = np.where(M[..., None] > 0, cv2.GaussianBlur(bg, (0, 0), 1.5) + donor, card)
+# alpha matte of the navy art against that background
+d = bg - NAVY
+alpha = np.clip(((bg - card) * d).sum(2) / np.maximum((d * d).sum(2), 1), 0, 1)
+alpha[cv2.dilate(keep, np.ones((5, 5), np.uint8)) == 0] = 0; alpha[alpha < 0.05] = 0
+A = np.zeros_like(alpha); A[DY:, :] = alpha[:-DY, :]
+out = bg * (1 - A[..., None]) + NAVY * A[..., None]
+Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).save(OUT)
+# report
+ys = np.where(keep.any(1))[0]
+json.dump({'DY_px_2x': DY, 'DY_mm': round(DY / 22.68, 2), 'group_rows_v5': [int(ys.min()), int(ys.max())],
+           'rule_to_contact_gap_mm': [round((677 - 604) / 22.68, 2), round((677 - 604 - DY) / 22.68, 2)],
+           'sub_to_rule_gap_mm': round((598 - 556) / 22.68, 2),
+           'top_trim_to_mark_mm': [round((144 - 36) / 22.68, 2), round((144 + DY - 36) / 22.68, 2)]},
+          open(OUT + '.json', 'w'), indent=1)
+print(open(OUT + '.json').read())

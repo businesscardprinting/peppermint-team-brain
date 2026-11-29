@@ -1,0 +1,80 @@
+# PP-2026-1209 v04 build (run 408 F2). Plate writer (svgplates.py) + steps.
+# Steps: drop FOIL-GOLD-101 subpath 10 and CMYK-cream-underfoil subpath 10 from FRONT_master_v03.svg -> v04;
+# make_plates(FRONT/BACK master v04) + make_cut(FRONT master v04). Proof v4 = proof v3 patched inside the v03/v04 render diff mask (scale 4.866 px/pt, origin 609-103.453k, 725-110.863k).
+# ===== svgplates.py =====
+"""Minimal SVG(layer groups, absolute M/L/C/H/V/Z paths) -> vector PDF plates. No fonts, no images.
+Sets MediaBox=BleedBox=page, TrimBox=bbox of CUT path (die-cut) or given trim."""
+import re, zlib
+def parse_cmyk(s):
+    v=dict(re.findall(r'([CMYK])(\d+)',s)); return [int(v.get(k,0))/100 for k in 'CMYK']
+def path_ops(d,H):
+    toks=re.findall(r'[MLCHVZmlchvz]|-?\d*\.?\d+(?:e-?\d+)?',d)
+    out=[];i=0;cmd=None;cx=cy=0;sx=sy=0
+    def num():
+        nonlocal i; v=float(toks[i]); i+=1; return v
+    while i<len(toks):
+        t=toks[i]
+        if re.match(r'[A-Za-z]',t): cmd=t;i+=1
+        if cmd in 'Zz': out.append('h'); cx,cy=sx,sy; cmd=None; continue
+        if cmd=='M': cx,cy=num(),num(); sx,sy=cx,cy; out.append('%.3f %.3f m'%(cx,H-cy)); cmd='L'
+        elif cmd=='L': cx,cy=num(),num(); out.append('%.3f %.3f l'%(cx,H-cy))
+        elif cmd=='H': cx=num(); out.append('%.3f %.3f l'%(cx,H-cy))
+        elif cmd=='V': cy=num(); out.append('%.3f %.3f l'%(cx,H-cy))
+        elif cmd=='C':
+            a=[num() for _ in range(6)]; cx,cy=a[4],a[5]
+            out.append('%.3f %.3f %.3f %.3f %.3f %.3f c'%(a[0],H-a[1],a[2],H-a[3],a[4],H-a[5]))
+        elif cmd is None: i+=1
+        else: raise ValueError('cmd '+cmd)
+    return ' '.join(out)
+def groups(svg):
+    vb=list(map(float,re.search(r'viewBox="([^"]+)"',svg).group(1).split()))
+    gs=[]
+    for m in re.finditer(r'<g id="([^"]+)"([^>]*)>(.*?)</g>',svg,re.S):
+        paths=[(p.group(1),p.group(2)) for p in re.finditer(r'<path([^>]*?)\bd="([^"]+)"',m.group(3))]
+        gs.append((m.group(1),m.group(2),paths))
+    return vb,gs
+def bbox(d):
+    n=list(map(float,re.findall(r'-?\d*\.?\d+',d))); 
+    return min(n[0::2]),min(n[1::2]),max(n[0::2]),max(n[1::2])
+def write_pdf(fn,W,H,content,trim,title,sep=False):
+    objs=[]
+    def add(o): objs.append(o); return len(objs)
+    cs=zlib.compress(content.encode())
+    res='<< /ColorSpace << /CS0 [/Separation /CutContour /DeviceCMYK 6 0 R] >> >>' if sep else '<< >>'
+    # 1 catalog 2 pages 3 page 4 content 5 info 6 tint fn
+    add('<< /Type /Catalog /Pages 2 0 R >>')
+    add('<< /Type /Pages /Kids [3 0 R] /Count 1 >>')
+    add('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %.3f %.3f] /BleedBox [0 0 %.3f %.3f] /TrimBox [%.3f %.3f %.3f %.3f] /Contents 4 0 R /Resources %s >>'%(W,H,W,H,*trim,res))
+    add(None); add('<< /Title (%s) /Producer (Peppermint plates) >>'%title)
+    add('<< /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [0 1 0 0] /N 1 >>')
+    b=bytearray(b'%PDF-1.6\n%\xe2\xe3\xcf\xd3\n'); offs=[]
+    for i,o in enumerate(objs,1):
+        offs.append(len(b))
+        if i==4: b+=b'4 0 obj\n<< /Length %d /Filter /FlateDecode >>\nstream\n'%len(cs)+cs+b'\nendstream\nendobj\n'
+        else: b+=('%d 0 obj\n%s\nendobj\n'%(i,o)).encode('latin-1')
+    x=len(b); b+=('xref\n0 %d\n0000000000 65535 f \n'%(len(objs)+1)).encode()
+    for o in offs: b+=('%010d 00000 n \n'%o).encode()
+    b+=('trailer\n<< /Size %d /Root 1 0 R /Info 5 0 R >>\nstartxref\n%d\n%%%%EOF\n'%(len(objs)+1,x)).encode()
+    open(fn,'wb').write(b)
+def make_plates(svgfile,prefix,side,ver,ink_order=None):
+    svg=open(svgfile).read(); vb,gs=groups(svg); W,H=vb[2],vb[3]
+    cut=[g for g in gs if g[0]=='CUT'][0]; cb=bbox(cut[2][0][1]); trim=(cb[0],H-cb[3],cb[2],H-cb[1])
+    files=[]
+    ink=[]; 
+    for gid,attrs,paths in gs:
+        if gid.startswith('CMYK'):
+            c=parse_cmyk(re.search(r'data-cmyk="([^"]+)"',attrs).group(1))
+            for pa,d in paths:
+                op='f*' if 'evenodd' in pa else 'f'
+                ink.append('%.2f %.2f %.2f %.2f k %s %s'%(*c,path_ops(d,H),op))
+    fn='%s_%s_1-CMYK_%s.pdf'%(prefix,side,ver); write_pdf(fn,W,H,'\n'.join(ink),trim,fn); files.append(fn)
+    for gid,attrs,paths in gs:
+        if gid.startswith('FOIL'):
+            body='\n'.join('0 0 0 1 k %s %s'%(path_ops(d,H),'f*' if 'evenodd' in pa else 'f') for pa,d in paths)
+            fn='%s_%s_2-%s-K100_%s.pdf'%(prefix,side,gid.replace('FOIL-GOLD-101','FOIL-GOLD-101'),ver); write_pdf(fn,W,H,body,trim,fn); files.append(fn)
+    return files,(W,H),trim,cut[2][0][1]
+def make_cut(svgfile,fn):
+    svg=open(svgfile).read(); vb,gs=groups(svg); W,H=vb[2],vb[3]
+    cut=[g for g in gs if g[0]=='CUT'][0]; cb=bbox(cut[2][0][1]); trim=(cb[0],H-cb[3],cb[2],H-cb[1])
+    body='/CS0 CS 1 SCN 0.25 w %s S'%path_ops(cut[2][0][1],H)
+    write_pdf(fn,W,H,body,trim,fn,sep=True); return fn

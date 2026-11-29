@@ -1,0 +1,416 @@
+# PP-2026-1083 build (run 358 fork P1). Inputs: ../in/SMC-SVG-OG.svg + ../in/SMC-address-line.png (order_source_files), hostgrotesk400.ttf (npm pack @fontsource/host-grotesk, latin-400 woff -> ttf), logo_dark.svg = claude/brand/peppermint-logo-dark.svg. Run build.py, pressman.py, proof.py. pip: svgelements pymupdf img2pdf cairosvg scikit-image.
+# ===== build.py =====
+#!/usr/bin/env python3
+"""PP-2026-1083 Kunwar @ Savvy Wealth / South Mountain Capital: proof v1 plates v01 (run 358 fork P1).
+Lane 1: logo = his finished vector SMC-SVG-OG.svg 1:1 (scaled only). Address line = his 2496 px PNG retyped as outlined
+Host Grotesk 400, tracked to his width/cap ratio (no raster in plates). One-colour letterpress, PANTONE Black 7 U (warm charcoal).
+Pieces: LH (8.5x11 letterhead, ecru cotton), ENV (9x12 booklet envelope, pearl white cotton) front logo + back flap address.
+House bleed 1/16 in (nothing bleeds). Plates = K100 DeviceCMYK vector, no fonts.
+"""
+import os, json, math
+import svgelements as se
+from fontTools.ttLib import TTFont
+from fontTools.pens.recordingPen import RecordingPen
+from reportlab.pdfgen import canvas
+from reportlab.lib.colors import CMYKColor
+
+D = os.path.dirname(os.path.abspath(__file__))
+SRC = os.path.join(D, "../in")
+OUT = os.path.join(D, "out"); os.makedirs(OUT, exist_ok=True)
+ON = "PP-2026-1083"
+INK = "PMSBLACK7U"
+B = 4.5  # 1/16 in bleed
+IN = 72.0
+MASTER_HEX = "#3A3633"  # warm charcoal screen stand-in for PANTONE Black 7 U
+
+# ---------- logo geometry (his SVG units 839 x 261) ----------
+LOGO_W, LOGO_H = 839.0, 261.0
+def logo_shapes():
+    svg = se.SVG.parse(os.path.join(SRC, "SMC-SVG-OG.svg"), reify=True)
+    shapes = []
+    for el in svg.elements():
+        if isinstance(el, se.Shape):
+            p = se.Path(el); p.reify()
+            sw = float(el.stroke_width) if (el.stroke is not None and el.stroke.value is not None and el.stroke != "none") else 0
+            filled = el.fill is not None and el.fill.value is not None and str(el.fill) != "none"
+            if filled: shapes.append(("fill", p, 0.0))
+            if sw > 0 and el.stroke is not None and str(el.stroke) != "none": shapes.append(("stroke", p, sw))
+    return shapes
+
+# ---------- address line as outlines ----------
+ADDR = "74 W BROAD ST · SUITE 400 · BETHLEHEM PA · 18018"
+SRC_RATIO = 1285.0 / 34.0  # his PNG: text width / cap height (px)
+def addr_glyphs(cap_mm):
+    f = TTFont(os.path.join(D, "hostgrotesk400.ttf"))
+    upm = f["head"].unitsPerEm; cap = f["OS/2"].sCapHeight
+    gs = f.getGlyphSet(); cmap = f.getBestCmap(); hmtx = f["hmtx"]
+    size_pt = cap_mm / 25.4 * IN * upm / cap
+    s = size_pt / upm
+    names = [cmap[ord(ch)] for ch in ADDR]
+    nat = sum(hmtx[n][0] for n in names) * s
+    # trailing advance of last glyph: measure ink width instead
+    last = names[-1]; 
+    target_w = cap_mm / 25.4 * IN * SRC_RATIO
+    # ink width approx = natural advance sum - last rsb - first lsb; solve tracking uniformly over gaps
+    first_lsb = f["glyf"][names[0]].xMin * s if hasattr(f["glyf"][names[0]], "xMin") else 0
+    lastg = f["glyf"][last]; last_rsb = (hmtx[last][0] - lastg.xMax) * s
+    ink_nat = nat - first_lsb - last_rsb
+    track = (target_w - ink_nat) / (len(names) - 1)
+    # place each glyph's ink centre on the centre of the matching character in his PNG (37 ink runs = 37 glyphs)
+    import numpy as np
+    from PIL import Image
+    al = np.array(Image.open(os.path.join(SRC, "SMC-address-line.png")))[:, :, 3] > 100
+    col = al.any(0); runs = []; i = 0
+    while i < len(col):
+        if col[i]:
+            j = i
+            while j < len(col) and col[j]: j += 1
+            runs.append((i, j)); i = j
+        else: i += 1
+    ink = [n for ch, n in zip(ADDR, names) if ch != " "]
+    assert len(runs) == len(ink), (len(runs), len(ink))
+    x0px = runs[0][0]; spx = target_w / (runs[-1][1] - x0px)
+    glyphs = []
+    for (r0, r1), n in zip(runs, ink):
+        g = f["glyf"][n]; cx_font = (g.xMin + g.xMax) / 2 * s
+        cx = ((r0 + r1) / 2 - x0px) * spx
+        pen = RecordingPen(); gs[n].draw(pen)
+        glyphs.append((cx - cx_font, pen.value))
+    return dict(glyphs=glyphs, scale=s, size_pt=size_pt, track_pt=track, width_pt=target_w, cap_pt=cap_mm / 25.4 * IN)
+
+# ---------- emitters ----------
+class Plate:
+    def __init__(self, name, w_in, h_in):
+        self.name = name; self.W = w_in * IN; self.H = h_in * IN
+        self.items = []  # (kind, list-of-subpaths in page pt y-down, stroke width pt)
+    # page coords: origin top-left of TRIM, y down
+    def add_logo(self, x, y, w):
+        sc = w / LOGO_W
+        for kind, p, sw in logo_shapes():
+            self.items.append((kind, ("svgpath", p, x, y, sc), sw * sc))
+        return w * LOGO_H / LOGO_W
+    def add_addr(self, cx, baseline, cap_mm):
+        a = addr_glyphs(cap_mm)
+        x0 = cx - a["width_pt"] / 2
+        for gx, rec in a["glyphs"]:
+            self.items.append(("fill", ("glyph", rec, x0 + gx, baseline, a["scale"]), 0))
+        return a
+
+    def _iter_cmds(self, geo):
+        """yield ('M',x,y) ('L',x,y) ('C',x1,y1,x2,y2,x,y) ('Z',) in trim coords y-down"""
+        if geo[0] == "svgpath":
+            _, p, ox, oy, sc = geo
+            T = lambda pt: (ox + pt.x * sc, oy + pt.y * sc)
+            for seg in p:
+                if isinstance(seg, se.Move): yield ("M",) + T(seg.end)
+                elif isinstance(seg, se.Close): yield ("Z",)
+                elif isinstance(seg, se.Line): yield ("L",) + T(seg.end)
+                elif isinstance(seg, se.CubicBezier): yield ("C",) + T(seg.control1) + T(seg.control2) + T(seg.end)
+                elif isinstance(seg, se.QuadraticBezier):
+                    s0, c, e = seg.start, seg.control, seg.end
+                    c1 = se.Point(s0.x + 2/3*(c.x-s0.x), s0.y + 2/3*(c.y-s0.y)); c2 = se.Point(e.x + 2/3*(c.x-e.x), e.y + 2/3*(c.y-e.y))
+                    yield ("C",) + T(c1) + T(c2) + T(e)
+                elif isinstance(seg, se.Arc):
+                    for cb in seg.as_cubic_curves(): yield ("C",) + T(cb.control1) + T(cb.control2) + T(cb.end)
+        else:
+            _, rec, ox, base, s = geo
+            T = lambda pt: (ox + pt[0] * s, base - pt[1] * s)
+            cur = None
+            for op, args in rec:
+                if op == "moveTo": cur = args[0]; yield ("M",) + T(args[0])
+                elif op == "lineTo": cur = args[0]; yield ("L",) + T(args[0])
+                elif op == "curveTo": cur = args[-1]; yield ("C",) + T(args[0]) + T(args[1]) + T(args[2])
+                elif op == "qCurveTo":
+                    pts = list(args); start = cur
+                    # expand implied on-curve points
+                    for i in range(len(pts) - 1):
+                        c = pts[i]
+                        e = pts[i + 1] if i == len(pts) - 2 else ((pts[i][0] + pts[i+1][0]) / 2, (pts[i][1] + pts[i+1][1]) / 2)
+                        c1 = (start[0] + 2/3*(c[0]-start[0]), start[1] + 2/3*(c[1]-start[1])); c2 = (e[0] + 2/3*(c[0]-e[0]), e[1] + 2/3*(c[1]-e[1]))
+                        yield ("C",) + T(c1) + T(c2) + T(e); start = e
+                    cur = start
+                elif op in ("closePath", "endPath"): yield ("Z",)
+
+    def pdf(self, path):
+        PW, PH = self.W + 2 * B, self.H + 2 * B
+        c = canvas.Canvas(path, pagesize=(PW, PH))
+        c.setTitle(os.path.basename(path)); c.setAuthor("Peppermint Prepress"); c.setCreator("pp-1083 build")
+        k = CMYKColor(0, 0, 0, 1)
+        X = lambda x: x + B; Y = lambda y: PH - (y + B)
+        for kind, geo, sw in self.items:
+            p = c.beginPath()
+            for cmd in self._iter_cmds(geo):
+                if cmd[0] == "M": p.moveTo(X(cmd[1]), Y(cmd[2]))
+                elif cmd[0] == "L": p.lineTo(X(cmd[1]), Y(cmd[2]))
+                elif cmd[0] == "C": p.curveTo(X(cmd[1]), Y(cmd[2]), X(cmd[3]), Y(cmd[4]), X(cmd[5]), Y(cmd[6]))
+                else: p.close()
+            if kind == "fill":
+                c.setFillColor(k); c.drawPath(p, stroke=0, fill=1, fillMode=1)  # nonzero
+            else:
+                c.setStrokeColor(k); c.setLineWidth(sw); c.drawPath(p, stroke=1, fill=0)
+        c.showPage(); c.save()
+        # boxes
+        import pymupdf
+        d = pymupdf.open(path); pg = d[0]
+        pg.set_trimbox(pymupdf.Rect(B, B, B + self.W, B + self.H)); pg.set_bleedbox(pg.mediabox)
+        # drop reportlab's unused default Helvetica resource (no live text in plates)
+        t, v = d.xref_get_key(pg.xref, "Resources")
+        if t == "xref":
+            rx = int(v.split()[0]); d.xref_set_key(rx, "Font", "null")
+        elif t == "dict":
+            d.xref_set_key(pg.xref, "Resources/Font", "null")
+        d.save(path + ".tmp", garbage=3, deflate=True); d.close(); os.replace(path + ".tmp", path)
+
+    def svg(self, path, colour="#000000", paper=None, guide=True):
+        PW, PH = self.W + 2 * B, self.H + 2 * B
+        out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{PW/IN:.4f}in" height="{PH/IN:.4f}in" viewBox="0 0 {PW:.3f} {PH:.3f}">']
+        if paper: out.append(f'<rect width="{PW:.3f}" height="{PH:.3f}" fill="{paper}"/>')
+        out.append(f'<g id="LETTERPRESS-{INK}" transform="translate({B} {B})">')
+        for kind, geo, sw in self.items:
+            d = []
+            for cmd in self._iter_cmds(geo):
+                if cmd[0] == "Z": d.append("Z")
+                else: d.append(cmd[0] + " ".join(f"{v:.3f}" for v in cmd[1:]))
+            if kind == "fill": out.append(f'<path d="{" ".join(d)}" fill="{colour}"/>')
+            else: out.append(f'<path d="{" ".join(d)}" fill="none" stroke="{colour}" stroke-width="{sw:.4f}"/>')
+        out.append('</g>')
+        if guide: out.append(f'<rect x="{B}" y="{B}" width="{self.W:.3f}" height="{self.H:.3f}" fill="none" stroke="#FF00FF" stroke-width="0.25" id="TRIM-guide"/>')
+        out.append('</svg>'); open(path, "w").write("\n".join(out))
+
+if __name__ == "__main__":
+    rep = {}
+    CAP_MM = 1.95
+    # Letterhead 8.5 x 11, logo top centre 2.1 in, address bottom centre
+    lh = Plate("LH", 8.5, 11)
+    lw = 2.1 * IN; lhh = lh.add_logo((lh.W - lw) / 2, 0.6 * IN, lw)
+    a = lh.add_addr(lh.W / 2, lh.H - 0.55 * IN, CAP_MM)
+    rep["LH"] = dict(logo_w_in=2.1, logo_h_in=round(lhh / IN, 3), logo_top_in=0.6, addr_baseline_from_bottom_in=0.55,
+                     addr_size_pt=round(a["size_pt"], 2), addr_cap_mm=CAP_MM, addr_width_in=round(a["width_pt"] / IN, 3), track_pt=round(a["track_pt"], 3))
+    # Envelope 12 x 9 booklet: front logo top-left; back flap address centred
+    ef = Plate("ENVF", 12, 9)
+    ew = 1.85 * IN; ef.add_logo(0.5 * IN, 0.5 * IN, ew)
+    eb = Plate("ENVB", 12, 9)
+    a2 = eb.add_addr(eb.W / 2, 1.0 * IN, CAP_MM)
+    rep["ENV"] = dict(logo_w_in=1.85, logo_xy_in=[0.5, 0.5], addr_baseline_from_top_in=1.0, addr_width_in=round(a2["width_pt"] / IN, 3))
+    # thinnest logo strokes (his file: 3.0 / 2.91 units)
+    for k, w in (("LH", 2.1), ("ENV", 1.85)):
+        rep[k]["logo_min_line_mm"] = round(2.91 * (w * 25.4 / LOGO_W), 3)
+    names = {"LH": f"{ON}_LH_FRONT_1-LP-{INK}-K100_v01", "ENVF": f"{ON}_ENV_FRONT_1-LP-{INK}-K100_v01", "ENVB": f"{ON}_ENV_BACK_1-LP-{INK}-K100_v01"}
+    for pl in (lh, ef, eb):
+        pl.pdf(os.path.join(OUT, names[pl.name] + ".pdf"))
+        pl.svg(os.path.join(OUT, names[pl.name] + ".svg"), "#000000", guide=False)
+    lh.svg(os.path.join(OUT, f"{ON}_LH_master_v01.svg"), MASTER_HEX, "#EFE6D2")
+    ef.svg(os.path.join(OUT, f"{ON}_ENV_FRONT_master_v01.svg"), MASTER_HEX, "#F7F5EF")
+    eb.svg(os.path.join(OUT, f"{ON}_ENV_BACK_master_v01.svg"), MASTER_HEX, "#F7F5EF")
+    json.dump(rep, open(os.path.join(OUT, "report.json"), "w"), indent=1)
+    print(json.dumps(rep, indent=1))
+
+# ===== pressman.py =====
+import pymupdf, numpy as np, json, io
+from PIL import Image
+import cairosvg
+OUT="out"; ON="PP-2026-1083"
+res={}
+for n in ["LH_FRONT_1","ENV_FRONT_1","ENV_BACK_1"]:
+    p=f"{OUT}/{ON}_{n}-LP-PMSBLACK7U-K100_v01.pdf"; d=pymupdf.open(p); pg=d[0]
+    fonts=pg.get_fonts(); imgs=pg.get_images()
+    raw=d.xref_stream(pg.get_contents()[0]).decode('latin1')
+    ops=set(t for t in raw.split() if t in ("k","K","rg","RG","g","G","scn","cs"))
+    res[n]=dict(fonts=len(fonts),images=len(imgs),color_ops=sorted(ops),trim=[round(v,2) for v in pg.trimbox],media=[round(v,2) for v in pg.mediabox],
+        k_values=sorted(set(l for l in raw.splitlines() if l.strip().endswith((' k',' K')))))
+    d.close()
+# fidelity: logo on LH vs his SVG at same scale, 1200 dpi
+def render(p,dpi,clip=None):
+    d=pymupdf.open(p); pix=d[0].get_pixmap(dpi=dpi,clip=clip,colorspace=pymupdf.csGRAY); im=np.frombuffer(pix.samples,np.uint8).reshape(pix.height,pix.width); d.close(); return im
+B=4.5; IN=72
+lw=2.1*IN; x=(8.5*IN-lw)/2+B; y=0.6*IN+B; h=lw*261/839
+dpi=1200
+clip=pymupdf.Rect(x,y,x+lw,y+h)
+plate=render(f"{OUT}/{ON}_LH_FRONT_1-LP-PMSBLACK7U-K100_v01.pdf",dpi,clip)<128
+W=plate.shape[1]; H=plate.shape[0]
+src=np.array(Image.open(io.BytesIO(cairosvg.svg2png(url="../in/SMC-SVG-OG.svg",output_width=W,output_height=H,background_color="white"))).convert("L"))<128
+res["logo_iou"]=round(float((plate&src).sum()/max((plate|src).sum(),1)),4)
+# address: plate crop vs his PNG scaled to same ink box
+aw=2.902*IN; ab=11*IN-0.55*IN+B
+capp=1.95/25.4*IN
+clip2=pymupdf.Rect(8.5*IN/2+B-aw/2-2, ab-capp-2, 8.5*IN/2+B+aw/2+2, ab+1)
+pa=render(f"{OUT}/{ON}_LH_FRONT_1-LP-PMSBLACK7U-K100_v01.pdf",1200,clip2)<128
+ys,xs=np.where(pa); pa=pa[ys.min():ys.max()+1, xs.min():xs.max()+1]
+im=Image.open("../in/SMC-address-line.png"); a=np.array(im)[:,:,3]; ys,xs=np.where(a>128)
+sp=Image.fromarray(((a>128)[ys.min():ys.max()+1, xs.min():xs.max()+1]*255).astype(np.uint8)).resize((pa.shape[1],pa.shape[0]),Image.LANCZOS)
+sp=np.array(sp)>128
+res["addr_iou"]=round(float((pa&sp).sum()/max((pa|sp).sum(),1)),4)
+res["addr_ink_box_px"]=list(pa.shape)
+# min stroke width estimate on address via distance transform
+from scipy import ndimage as ndi
+from skimage.morphology import skeletonize
+dt=ndi.distance_transform_edt(pa); sk=skeletonize(pa); w=2*dt[sk]*25.4/1200
+res["addr_stroke_mm_p5_med"]=[round(float(np.percentile(w,5)),3),round(float(np.median(w)),3)]
+dt=ndi.distance_transform_edt(plate); sk=skeletonize(plate); w=2*dt[sk]*25.4/1200
+res["logo_LH_stroke_mm_p5_med"]=[round(float(np.percentile(w,5)),3),round(float(np.median(w)),3)]
+Image.fromarray(np.where(np.stack([sp&~pa, pa&sp, pa&~sp],2),255,0).astype(np.uint8)*1).save("addr_overlay.png")
+print(json.dumps(res,indent=1))
+
+# ===== proof.py =====
+#!/usr/bin/env python3
+"""PP-2026-1083 proof v1 sheet + Production Key v01 (customer-facing raster; real Peppermint logo)."""
+import io, os, json, hashlib
+import numpy as np, cairosvg
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+D = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(D, "out"); ON = "PP-2026-1083"
+F = "/usr/share/fonts/opentype/inter/"
+fb = lambda s: ImageFont.truetype(F + "Inter-Bold.otf", s); fr = lambda s: ImageFont.truetype(F + "Inter-Regular.otf", s); fm = lambda s: ImageFont.truetype(F + "Inter-Medium.otf", s)
+INK, MUTE, LINE = (32, 30, 30), (110, 104, 98), (220, 214, 206)
+B = 4.5
+
+def logo(h):
+    svg = open(os.path.join(D, "logo_dark.svg")).read(); w = int(round(h * 1000.6 / 186.28))
+    return Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode(), output_width=w, output_height=h))).convert("RGBA")
+
+def piece(master, w_px):
+    """render master svg (with paper) and crop bleed"""
+    svg = open(os.path.join(OUT, master)).read().replace('stroke="#FF00FF" stroke-width="0.25"', 'stroke="none"')
+    im = Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode(), output_width=w_px))).convert("RGB")
+    sc = w_px / float(svg.split('viewBox="0 0 ')[1].split()[0]); b = int(round(B * sc))
+    im = im.crop((b, b, im.width - b, im.height - b))
+    # paper tooth: subtle noise
+    rng = np.random.default_rng(3); a = np.asarray(im).astype(np.float32)
+    n = rng.normal(0, 2.2, a.shape[:2])[..., None]; a = np.clip(a + n, 0, 255)
+    return Image.fromarray(a.astype(np.uint8))
+
+def shadowed(img):
+    pad = 26; can = Image.new("RGBA", (img.width + 2 * pad, img.height + 2 * pad), (0, 0, 0, 0))
+    sh = Image.new("RGBA", can.size, (0, 0, 0, 0)); ImageDraw.Draw(sh).rectangle([pad + 6, pad + 10, pad + 6 + img.width, pad + 10 + img.height], fill=(0, 0, 0, 70))
+    can.alpha_composite(sh.filter(ImageFilter.GaussianBlur(12))); can.paste(img, (pad, pad)); return can
+
+def wrap(d, t, f, mw):
+    out, cur = [], ""
+    for w in t.split():
+        x = (cur + " " + w).strip()
+        if d.textlength(x, font=f) <= mw: cur = x
+        else: out.append(cur); cur = w
+    out.append(cur); return out
+
+def proof_sheet():
+    W, H = 2400, 3300
+    S = Image.new("RGB", (W, H), (250, 248, 244)); d = ImageDraw.Draw(S); L, R = 110, W - 110
+    lg = logo(56); S.paste(lg, (L, 70), lg)
+    d.text((R, 72), f"PROOF v1  ·  {ON}", font=fb(44), fill=INK, anchor="ra")
+    d.text((R, 132), "South Mountain Capital  ·  letterhead + 9 × 12 envelopes  ·  letterpress on 100% cotton", font=fr(28), fill=MUTE, anchor="ra")
+    d.line([L, 200, R, 200], fill=LINE, width=3)
+    # letterhead left column
+    lhw = 1060
+    lh = piece(f"{ON}_LH_master_v01.svg", lhw)
+    y0 = 250
+    d.text((L, y0), "LETTERHEAD  ·  8.5 × 11 in  ·  ecru", font=fb(30), fill=INK)
+    sl = shadowed(lh); S.paste(sl, (L - 26, y0 + 40), sl)
+    ylh_end = y0 + 40 + sl.height
+    # close-up of the letterhead logo (fills the left column)
+    big = piece(f"{ON}_LH_master_v01.svg", 4200)
+    g = np.asarray(big.convert("L")); top = g[: int(g.shape[0] * 0.2)]
+    yy_, xx_ = np.where(top < 140)
+    cu = big.crop((xx_.min() - 120, yy_.min() - 90, xx_.max() + 120, yy_.max() + 90))
+    cu = cu.resize((lhw, int(lhw * cu.height / cu.width)), Image.LANCZOS)
+    d.text((L, ylh_end + 30), "CLOSE-UP  ·  letterhead logo", font=fb(30), fill=INK)
+    sc_ = shadowed(cu); S.paste(sc_, (L - 26, ylh_end + 70), sc_); ylh_end = ylh_end + 70 + sc_.height
+    # envelopes right column
+    x2 = L + lhw + 110; ew = R - x2
+    d.text((x2, y0), "ENVELOPE FRONT  ·  9 × 12 in  ·  pearl white", font=fb(30), fill=INK)
+    ef = piece(f"{ON}_ENV_FRONT_master_v01.svg", ew); se_ = shadowed(ef); S.paste(se_, (x2 - 26, y0 + 40), se_)
+    yb = y0 + 40 + se_.height + 40
+    d.text((x2, yb), "ENVELOPE BACK  ·  address on the flap", font=fb(30), fill=INK)
+    eb = piece(f"{ON}_ENV_BACK_master_v01.svg", ew)
+    # illustrate the flap edge (approx 2 in deep, shallow V)
+    dd = ImageDraw.Draw(eb); sc = ew / 12.0; fy = int(2.0 * sc)
+    pts = [(0, int(0.15 * sc)), (int(0.6 * sc), fy - int(0.25*sc)), (ew // 2, fy), (ew - int(0.6 * sc), fy - int(0.25*sc)), (ew, int(0.15 * sc))]
+    for i in range(len(pts) - 1):
+        a, b = pts[i], pts[i + 1]; n = 40
+        for k in range(0, n, 2):
+            p0 = (a[0] + (b[0]-a[0])*k/n, a[1] + (b[1]-a[1])*k/n); p1 = (a[0] + (b[0]-a[0])*(k+1)/n, a[1] + (b[1]-a[1])*(k+1)/n)
+            dd.line([p0, p1], fill=(200, 196, 188), width=2)
+    sb = shadowed(eb); S.paste(sb, (x2 - 26, yb + 40), sb)
+    d.text((x2, yb + 40 + sb.height), "Dashed line: where the flap edge falls (approx.). Not printed.", font=fr(22), fill=MUTE)
+    # right column: finishes + spec
+    yy = yb + 40 + sb.height + 70
+    d.text((x2, yy), "HOW IT PRINTS", font=fb(30), fill=INK); yy += 54
+    items = [((58, 54, 51), "Letterpress, one ink: warm charcoal", "PANTONE Black 7 U, pressed lightly into the cotton. Same ink on every piece."),
+             ((239, 230, 210), "Letterhead paper: ecru 100% cotton", "Warm off-white. Runs through office laser and inkjet printers once the ink cures."),
+             ((247, 245, 239), "Envelope paper: pearl white 100% cotton", "9 × 12 booklet style, opens on the long side, letterhead goes in flat.")]
+    for col_, t1, t2 in items:
+        d.rectangle([x2, yy + 6, x2 + 34, yy + 40], fill=col_, outline=(150, 145, 140), width=2)
+        d.text((x2 + 52, yy), t1, font=fm(27), fill=INK)
+        for ln in wrap(d, t2, fr(23), R - x2 - 52): yy += 33; d.text((x2 + 52, yy), ln, font=fr(23), fill=MUTE)
+        yy += 56
+    d.line([x2, yy, R, yy], fill=LINE, width=2); yy += 22
+    for s_ in ["250 letterheads + 250 envelopes", "Printed one side: letterhead front, envelope front + flap", "Your logo as sent, nothing redrawn"]:
+        d.text((x2, yy), s_, font=fr(25), fill=INK); yy += 38
+    # side-by-side address strip (bottom, full width)
+    ys = max(ylh_end, yy) + 50
+    d.text((L, ys), "ADDRESS LINE  ·  your file was a picture, so we typeset it as clean type for the plate", font=fb(28), fill=INK); ys += 52
+    src = Image.open(os.path.join(D, "../in/SMC-address-line.png")); bg = Image.new("RGB", src.size, (255, 255, 255)); bg.paste(src, mask=src.split()[3])
+    a = np.asarray(src)[:, :, 3]; yx = np.where(a > 0); bg = bg.crop((yx[1].min() - 10, yx[0].min() - 8, yx[1].max() + 10, yx[0].max() + 8))
+    sw = R - L - 300
+    bg = bg.resize((sw, int(sw * bg.height / bg.width)), Image.LANCZOS)
+    d.text((L, ys + bg.height // 2), "Your art", font=fm(26), fill=MUTE, anchor="lm"); S.paste(bg, (L + 300, ys)); ys += bg.height + 20
+    # what prints: render the LH plate address region
+    lhfull = piece(f"{ON}_LH_master_v01.svg", 6000)
+    arr = np.asarray(lhfull.convert("L")); band = arr[int(arr.shape[0]*0.9):, :]
+    yy_, xx_ = np.where(band < 140); crop = lhfull.crop((xx_.min() - 10, int(arr.shape[0]*0.9) + yy_.min() - 8, xx_.max() + 10, int(arr.shape[0]*0.9) + yy_.max() + 8))
+    crop = crop.resize((sw, int(sw * crop.height / crop.width)), Image.LANCZOS)
+    d.text((L, ys + crop.height // 2), "What prints", font=fm(26), fill=MUTE, anchor="lm"); S.paste(crop, (L + 300, ys)); ys += crop.height + 30
+    by = H - 250
+    d.rectangle([L, by, R, by + 120], fill=(255, 255, 255), outline=LINE, width=2)
+    d.text((L + 30, by + 22), "Check the address, suite number and ZIP letter by letter.", font=fm(28), fill=INK)
+    d.text((L + 30, by + 66), "Reply with changes, or click Approve Proof on your order page. Nothing prints until you approve.", font=fr(26), fill=MUTE)
+    d.text((L, H - 90), "Colours on screen are a simulation of ink on cotton. Peppermint  ·  printpeppermint.com", font=fr(22), fill=MUTE)
+    S.save(os.path.join(OUT, f"{ON}_proof_v1.jpg"), quality=90); return ys
+
+def production_key():
+    rep = json.load(open(os.path.join(OUT, "report.json")))
+    W, H = 2400, 2700
+    S = Image.new("RGB", (W, H), (255, 255, 255)); d = ImageDraw.Draw(S); L, R = 110, W - 110
+    lg = logo(56); S.paste(lg, (L, 70), lg)
+    d.text((R, 72), f"PRODUCTION KEY v01  ·  {ON}", font=fb(44), fill=INK, anchor="ra")
+    d.text((R, 132), "Plates v01 · 1-colour letterpress · built from customer vector logo (Lane 1)", font=fr(28), fill=MUTE, anchor="ra")
+    d.line([L, 200, R, 200], fill=LINE, width=3); y = 240
+    rows = [("Product", "Letterhead + matching 9 × 12 booklet envelopes"), ("Quantity", "250 letterheads + 250 envelopes"),
+            ("Letterhead", "8.5 × 11 in, 100% cotton writing, ECRU, letterhead weight (must run office laser/inkjet)"),
+            ("Envelope", "9 × 12 in booklet (opens on 12 in side), 100% cotton, PEARL WHITE"),
+            ("Ink", "Letterpress 1 colour, PANTONE Black 7 U (warm charcoal), all pieces"),
+            ("Impression", "LIGHT kiss on letterhead (no show-through, prints flat in office printers)"),
+            ("Letterhead", f"Logo top centre {rep['LH']['logo_w_in']} in wide, top at {rep['LH']['logo_top_in']} in; address bottom centre, baseline {rep['LH']['addr_baseline_from_bottom_in']} in from bottom"),
+            ("Env front", f"Logo top-left {rep['ENV']['logo_w_in']} in wide at 0.5 in / 0.5 in"),
+            ("Env back", f"Address centred on the flap, baseline {rep['ENV']['addr_baseline_from_top_in']} in from top edge"),
+            ("Bleed", "1/16 in house (nothing bleeds)"), ("In-hand", "No hard date given · Priority: no"), ("Approval", "Customer proof v1 pending")]
+    for k, v in rows:
+        d.text((L, y), k, font=fb(27), fill=INK)
+        for i, ln in enumerate(wrap(d, v, fr(27), R - L - 330)): d.text((L + 330, y), ln, font=fr(27), fill=INK); y += 42
+        y += 8
+    y += 16; d.line([L, y, R, y], fill=LINE, width=2); y += 28
+    d.text((L, y), "PLATES (K100 vector, no fonts, no images)", font=fb(28), fill=INK); y += 50
+    for p in ["LH_FRONT_1-LP-PMSBLACK7U-K100_v01", "ENV_FRONT_1-LP-PMSBLACK7U-K100_v01", "ENV_BACK_1-LP-PMSBLACK7U-K100_v01"]:
+        d.text((L + 20, y), f"{ON}_{p}.pdf", font=fr(26), fill=INK); y += 40
+    y += 16; d.line([L, y, R, y], fill=LINE, width=2); y += 28
+    d.text((L, y), "PAY-ATTENTION", font=fb(28), fill=(180, 60, 50)); y += 48
+    pa = [f"Logo bridge rails/verticals/arches {rep['LH']['logo_min_line_mm']} mm on letterhead, {rep['ENV']['logo_min_line_mm']} mm on envelope front: above the 0.15 mm letterpress target, keep impression light so the arches don't fill.",
+          f"Address line {rep['LH']['addr_size_pt']} pt caps (1.95 mm cap height), retyped from customer raster, positions matched to his file.",
+          "Envelope back: confirm flap depth on the 9 × 12 booklet. Address must sit at least 3/8 in inside the flap edge; move it up if the flap is shallower than ~1.75 in.",
+          "Letterhead: no foil, no heavy deboss; ink must be fully cured (office printers).",
+          "Paper colours differ on purpose: ecru sheets, pearl white envelopes (customer's pick)."]
+    for t in pa:
+        for ln in wrap(d, "• " + t, fr(26), R - L - 20): d.text((L + 20, y), ln, font=fr(26), fill=INK); y += 38
+        y += 8
+    y += 20; d.text((L, y), "PLATE PREVIEWS (black = ink)", font=fb(28), fill=INK); y += 50
+    x = L
+    for p, wpx in [("LH_FRONT_1-LP-PMSBLACK7U-K100_v01", 520), ("ENV_FRONT_1-LP-PMSBLACK7U-K100_v01", 700), ("ENV_BACK_1-LP-PMSBLACK7U-K100_v01", 700)]:
+        svg = open(os.path.join(OUT, f"{ON}_{p}.svg")).read()
+        im = Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode(), output_width=wpx, background_color="white"))).convert("RGB")
+        S.paste(im, (x, y)); ImageDraw.Draw(S).rectangle([x, y, x + im.width, y + im.height], outline=LINE, width=2)
+        d.text((x, y + im.height + 8), p.split("-LP")[0], font=fr(22), fill=MUTE); x += im.width + 40
+    S.save(os.path.join(OUT, f"{ON}_production_key_v01.jpg"), quality=90)
+
+if __name__ == "__main__":
+    print(proof_sheet()); production_key()
+    import img2pdf
+    open(os.path.join(OUT, f"{ON}_proof_v1.pdf"), "wb").write(img2pdf.convert([os.path.join(OUT, f"{ON}_proof_v1.jpg"), os.path.join(OUT, f"{ON}_production_key_v01.jpg")], dpi=200))
+    print(hashlib.sha256(open(os.path.join(OUT, f"{ON}_proof_v1.jpg"), "rb").read()).hexdigest())

@@ -1,0 +1,5 @@
+# PP-2026-0781 Curtiss · round 2b: Andre's own mockup veins (17 Oct 2026)
+Review page section "His own veins": https://claude.ai/artifact/VgchC9DshPkpH6ked7Lgm6#his-veins
+- trace/: his CC crop (native 320 px) -> Recraft crisp upscale x2 then x2 (4096 px, his_cc_crisp4x.webp; creative upscale rejected, it invented cracks) -> crack extraction (blackhat + Sato, hysteresis) -> Recraft vectorize: recraft_A.svg (main cracks), recraft_B.svg (cracks + fine skin). warps.npy = per-letter affine (our 40 px/mm frame -> his 4096 px), bbox + ECC, IoU 0.88/0.89.
+- plates/: T4{A,B}_{asis,min010,min012}_plate_100ppmm.png, black = 179M foil, white = cut out (lines). As-traced lines median ~0.07 mm; min010 = every line >= 0.10 mm (deliberately under the 0.15 mm house knockout floor, bridging allowed per Austin). T_height_his_skin.png = his mockup luminance on our CC, the sculpted-die height map.
+- Pick for this route: A min010 + his skin as sculpted die. Rebuild: gen/T4.py A|B (needs round2/cc_lib.py, relief.py, ccmask.npy).

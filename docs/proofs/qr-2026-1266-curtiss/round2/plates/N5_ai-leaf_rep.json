@@ -1,0 +1,37 @@
+{
+ "black_pct": 21.9,
+ "black_pct_before_cleanup": 21.1,
+ "knock_mm": {
+  "p5": 0.15,
+  "median": 0.25
+ },
+ "foil_mm": {
+  "p5": 0.15,
+  "median": 0.5
+ },
+ "rules": {
+  "min_knock_mm": 0.16,
+  "min_foil_mm": 0.15,
+  "island_mm2": 0.08,
+  "ink": false
+ },
+ "ink_variant": {
+  "black_pct": 31.2,
+  "black_pct_before_cleanup": 21.9,
+  "knock_mm": {
+   "p5": 0.18,
+   "median": 0.35
+  },
+  "foil_mm": {
+   "p5": 0.15,
+   "median": 0.47
+  },
+  "rules": {
+   "min_knock_mm": 0.25,
+   "min_foil_mm": 0.15,
+   "island_mm2": 0.08,
+   "ink": true
+  }
+ },
+ "name": "AI leaf skin: Nano Banana Pro crinkle plate -> crease knockouts, tone-weighted"
+}

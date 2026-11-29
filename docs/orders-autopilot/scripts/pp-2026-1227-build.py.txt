@@ -1,0 +1,556 @@
+# PP-2026-1227 Build Grow Play folded letterpress card build (run 409 F4). Workdir w1227/: src/screenshot.jpg (customer), src/nb2.png (NB Pro faithful magnolia, Recraft img 87e1ee04), src/logo_up.png (Recraft crisp_upscale 097e8c71), fonts = @fontsource/jost 5.3.0 woff2->ttf. Order: python3 mag.py (needs reg.py) && python3 prep.py && python3 logo.py && python3 build.py && python3 write.py && python3 flats.py && python3 comp.py (src/r2.png = Recraft NB render dd3a76f1) && python3 sheet.py && python3 key.py
+
+########## FILE: tracer.py
+import numpy as np, potrace
+def trace(mask, turd=4, alphamax=1.0, opttol=0.2):
+    """mask: bool array (True = ink). returns list of subpaths [(op, pts)] in pixel coords (y down)."""
+    bm = potrace.Bitmap(~np.asarray(mask, bool))
+    pl = bm.trace(turdsize=turd, turnpolicy=potrace.POTRACE_TURNPOLICY_MINORITY, alphamax=alphamax, opticurve=True, opttolerance=opttol)
+    subs = []
+    for c in pl:
+        sp = c.start_point
+        s = [('M', [(sp.x, sp.y)])]
+        for seg in c.segments:
+            if seg.is_corner:
+                s.append(('L', [(seg.c.x, seg.c.y)])); s.append(('L', [(seg.end_point.x, seg.end_point.y)]))
+            else:
+                s.append(('C', [(seg.c1.x, seg.c1.y), (seg.c2.x, seg.c2.y), (seg.end_point.x, seg.end_point.y)]))
+        s.append(('Z', []))
+        subs.append(s)
+    return subs
+
+########## FILE: vec.py
+import math
+from fontTools.ttLib import TTFont
+from fontTools.pens.basePen import BasePen
+from fontTools.pens.transformPen import TransformPen
+class OpsPen(BasePen):
+    def __init__(self, gs=None):
+        super().__init__(gs); self.subs = []; self.cur = None
+    def _moveTo(self, p): self.cur = [('M', [p])]; self.subs.append(self.cur)
+    def _lineTo(self, p): self.cur.append(('L', [p]))
+    def _curveToOne(self, a, b, c): self.cur.append(('C', [a, b, c]))
+    def _qCurveToOne(self, a, b):
+        p0 = self.cur[-1][1][-1]
+        c1 = (p0[0] + 2/3*(a[0]-p0[0]), p0[1] + 2/3*(a[1]-p0[1])); c2 = (b[0] + 2/3*(a[0]-b[0]), b[1] + 2/3*(a[1]-b[1]))
+        self.cur.append(('C', [c1, c2, b]))
+    def _closePath(self): self.cur.append(('Z', []))
+    def _endPath(self): pass
+def font(path): return TTFont(path)
+def text_width(fnt, text, size, tracking=0.0):
+    cmap = fnt.getBestCmap(); hmtx = fnt['hmtx']; upm = fnt['head'].unitsPerEm
+    w = 0
+    for i, ch in enumerate(text):
+        w += hmtx[cmap[ord(ch)]][0] * size / upm
+        if i < len(text) - 1: w += tracking * size / 1000
+    return w
+def text_subs(fnt, text, size, x, y, tracking=0.0, anchor='l'):
+    cmap = fnt.getBestCmap(); gs = fnt.getGlyphSet(); hmtx = fnt['hmtx']; upm = fnt['head'].unitsPerEm
+    s = size / upm; w = text_width(fnt, text, size, tracking)
+    if anchor == 'm': x -= w / 2
+    subs = []; cx = x
+    for i, ch in enumerate(text):
+        g = cmap[ord(ch)]; pen = OpsPen(gs)
+        gs[g].draw(TransformPen(pen, (s, 0, 0, -s, cx, y))); subs += pen.subs
+        cx += hmtx[g][0] * s + (tracking * size / 1000 if i < len(text) - 1 else 0)
+    return subs, w
+def rect_subs(x, y, w, h):
+    return [[('M', [(x, y)]), ('L', [(x + w, y)]), ('L', [(x + w, y + h)]), ('L', [(x, y + h)]), ('Z', [])]]
+def circle_sub(cx, cy, r, ccw=False):
+    k = 0.5522847498 * r
+    pts = [(cx + r, cy), (cx, cy + r), (cx - r, cy), (cx, cy - r)]
+    ctrl = [((cx + r, cy + k), (cx + k, cy + r)), ((cx - k, cy + r), (cx - r, cy + k)), ((cx - r, cy - k), (cx - k, cy - r)), ((cx + k, cy - r), (cx + r, cy - k))]
+    s = [('M', [pts[0]])]
+    for i in range(4): s.append(('C', [ctrl[i][0], ctrl[i][1], pts[(i + 1) % 4]]))
+    s.append(('Z', []))
+    if ccw:
+        s2 = [('M', [pts[0]])]
+        for i in range(3, -1, -1): s2.append(('C', [ctrl[i][1], ctrl[i][0], pts[i]]))
+        s2.append(('Z', [])); return s2
+    return s
+def ring_subs(cx, cy, r_in, r_out): return [circle_sub(cx, cy, r_out), circle_sub(cx, cy, r_in, ccw=True)]
+def transform_subs(subs, sx, sy, tx, ty):
+    return [[(op, [(p[0] * sx + tx, p[1] * sy + ty) for p in pts]) for op, pts in s] for s in subs]
+def to_pdf_ops(subs, H):
+    o = []
+    for s in subs:
+        for op, pts in s:
+            P = [(p[0], H - p[1]) for p in pts]
+            if op == 'M': o.append('%.4f %.4f m' % P[0])
+            elif op == 'L': o.append('%.4f %.4f l' % P[0])
+            elif op == 'C': o.append('%.4f %.4f %.4f %.4f %.4f %.4f c' % (*P[0], *P[1], *P[2]))
+            elif op == 'Z': o.append('h')
+    return '\n'.join(o)
+def to_svg_d(subs):
+    o = []
+    for s in subs:
+        for op, pts in s:
+            o.append('Z' if op == 'Z' else op + ' '.join('%.3f,%.3f' % p for p in pts))
+    return ''.join(o)
+
+########## FILE: reg.py
+import cv2, numpy as np
+from scipy import ndimage as ndi
+src=cv2.imread('src/mag_crop4x.png',0).astype(np.float32)
+# remove vertical band lines from source: per-column median subtraction in band area
+def ink(a,th): return (a<th).astype(np.uint8)
+s_ink=ink(cv2.GaussianBlur(src,(0,0),2),150)
+# kill thin vertical lines: open with horizontal kernel won't; instead remove columns components that are tall & thin
+n,lab,st,_=cv2.connectedComponentsWithStats(s_ink)
+for i in range(1,n):
+    x,y,w,h,a=st[i]
+    if w<14 and h>200: s_ink[lab==i]=0
+def sil(b,k):
+    c=cv2.morphologyEx(b,cv2.MORPH_CLOSE,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(k,k)))
+    return ndi.binary_fill_holes(c).astype(np.uint8)
+S=sil(s_ink,25)
+res={}
+for f in ('nb1','nb2'):
+    nb=cv2.imread(f'src/{f}.png',0)
+    nb=cv2.resize(nb,None,fx=0.5,fy=0.5,interpolation=cv2.INTER_AREA).astype(np.float32)
+    N=sil(ink(nb,128),25)
+    # align bounding boxes
+    ys,xs=np.where(S); y0,y1,x0,x1=ys.min(),ys.max(),xs.min(),xs.max()
+    yn,xn=np.where(N); a0,a1,b0,b1=yn.min(),yn.max(),xn.min(),xn.max()
+    sx=(x1-x0)/(b1-b0); sy=(y1-y0)/(a1-a0)
+    M=np.float32([[sx,0,x0-b0*sx],[0,sy,y0-a0*sy]])
+    W=cv2.warpAffine(N,M,(S.shape[1],S.shape[0]),flags=cv2.INTER_NEAREST)
+    # refine with ECC
+    try:
+        warp=np.eye(2,3,dtype=np.float32)
+        _,warp=cv2.findTransformECC(cv2.GaussianBlur(S.astype(np.float32),(0,0),6),cv2.GaussianBlur(W.astype(np.float32),(0,0),6),warp,cv2.MOTION_AFFINE,(cv2.TERM_CRITERIA_EPS|cv2.TERM_CRITERIA_COUNT,200,1e-6),None,5)
+        W2=cv2.warpAffine(W,warp,(S.shape[1],S.shape[0]),flags=cv2.INTER_NEAREST+cv2.WARP_INVERSE_MAP)
+    except Exception as e: print(e); W2=W
+    iou=(S&W2).sum()/(S|W2).sum()
+    print(f,'scale',round(sx,3),round(sy,3),'IoU silhouette',round(iou,3))
+    ov=np.dstack([255-S*255, 255-W2*255, np.full(S.shape,255,np.uint8)])
+    cv2.imwrite(f'src/{f}_overlay.png',cv2.resize(ov.astype(np.uint8),None,fx=0.4,fy=0.4))
+cv2.imwrite('src/src_sil.png',S*255)
+print('--- refined')
+S2=sil(s_ink,61)
+for f in ('nb1','nb2'):
+    nb=cv2.imread(f'src/{f}.png',0)
+    nb=cv2.resize(nb,None,fx=0.5,fy=0.5,interpolation=cv2.INTER_AREA).astype(np.float32)
+    Ni=ink(nb,128); N=sil(Ni,61)
+    ys,xs=np.where(S2); y0,y1,x0,x1=ys.min(),ys.max(),xs.min(),xs.max()
+    yn,xn=np.where(N); a0,a1,b0,b1=yn.min(),yn.max(),xn.min(),xn.max()
+    sx=(x1-x0)/(b1-b0); sy=(y1-y0)/(a1-a0)
+    M=np.float32([[sx,0,x0-b0*sx],[0,sy,y0-a0*sy]])
+    W=cv2.warpAffine(N,M,(S.shape[1],S.shape[0]),flags=cv2.INTER_NEAREST)
+    Wi=cv2.warpAffine(Ni,M,(S.shape[1],S.shape[0]),flags=cv2.INTER_NEAREST)
+    iou=(S2&W).sum()/(S2|W).sum()
+    # stroke recall: source ink within 8px of redraw ink
+    dW=ndi.distance_transform_edt(1-Wi); dS=ndi.distance_transform_edt(1-s_ink)
+    rec=(dW[s_ink>0]<=8).mean(); prec=(dS[Wi>0]<=8).mean()
+    print(f,'IoU sil(k61)',round(iou,3),'stroke recall',round(rec,3),'precision',round(prec,3))
+
+########## FILE: mag.py
+import cv2, numpy as np, json
+from scipy import ndimage as ndi
+exec(open('reg.py').read().split("res={}")[0])  # gets s_ink, sil
+S2=sil(s_ink,61)
+ys,xs=np.where(S2); y0,y1,x0,x1=ys.min(),ys.max(),xs.min(),xs.max()
+PX=93.65
+def card(xc,yc): return ((xc/4+180-105)/PX, (yc/4+975-822)/PX + (6-551/PX)/2)
+bx0,by0=card(x0,y0); bx1,by1=card(x1,y1)
+print('magnolia card in', round(bx0,3),round(by0,3),round(bx1,3),round(by1,3),'w',round(bx1-bx0,3),'h',round(by1-by0,3))
+nb=cv2.imread('src/nb2.png',0)
+ink=(cv2.GaussianBlur(nb,(0,0),0.8)<128)
+yn,xn=np.where(ink); a0,a1,b0,b1=yn.min(),yn.max(),xn.min(),xn.max()
+# scale: fit nb ink bbox to source bbox (mean of x/y scale, uniform)
+sx=(bx1-bx0)/(b1-b0); sy=(by1-by0)/(a1-a0); s=(sx+sy)/2
+print('in/px', sx, sy)
+json.dump({'bx0':bx0,'by0':by0,'bx1':bx1,'by1':by1,'nb_bbox':[int(b0),int(a0),int(b1),int(a1)],'s':s},open('mag_place.json','w'))
+mm_per_px=s*25.4
+dt=ndi.distance_transform_edt(ink)
+from skimage.morphology import skeletonize
+sk=skeletonize(ink); w=2*dt[sk]*mm_per_px
+print('mm/px',round(mm_per_px,4),'stroke mm p1/p5/p10/p50',np.percentile(w,[1,5,10,50]).round(3), 'frac<0.1', round((w<0.1).mean(),3))
+np.save('src/mag_ink.npy',ink)
+
+########## FILE: prep.py
+import cv2, numpy as np, json, pickle
+from scipy import ndimage as ndi
+from skimage.morphology import skeletonize
+from tracer import trace
+P=json.load(open('mag_place.json'))
+ink=np.load('src/mag_ink.npy')
+mmpx=P['s']*25.4
+dt=ndi.distance_transform_edt(ink); sk=skeletonize(ink)
+thin=sk&(2*dt*mmpx<0.12)
+ink2=ink|cv2.dilate(thin.astype(np.uint8),np.ones((3,3),np.uint8)).astype(bool)
+# remove specks < 0.15mm^2-ish
+lab,n=ndi.label(ink2); sz=ndi.sum(ink2,lab,range(1,n+1))
+small=[i+1 for i,v in enumerate(sz) if v*mmpx*mmpx<0.02]
+print('components',n,'specks removed',len(small))
+for i in small: ink2[lab==i]=False
+dt2=ndi.distance_transform_edt(ink2); sk2=skeletonize(ink2); w=2*dt2[sk2]*mmpx
+print('after: p1/p5 mm',np.percentile(w,[1,5]).round(3),'frac<0.1',round((w<0.1).mean(),3))
+subs=trace(ink2,turd=6,alphamax=1.0,opttol=0.2)
+print('subpaths',len(subs))
+# silhouette for knocking out band lines: fill flowers
+c=cv2.morphologyEx(ink2.astype(np.uint8),cv2.MORPH_CLOSE,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(17,17)))
+silm=ndi.binary_fill_holes(c)
+silm=cv2.dilate(silm.astype(np.uint8),cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(int(0.35/mmpx)*2+1,)*2)).astype(bool)
+ksubs=trace(silm,turd=50,alphamax=1.2,opttol=0.4)
+pickle.dump({'mag':subs,'ko':ksubs,'mmpx':mmpx},open('mag_vec.pkl','wb'))
+cv2.imwrite('src/mag_ink2.png',(~ink2).astype(np.uint8)*255); cv2.imwrite('src/mag_ko.png',(~silm).astype(np.uint8)*255)
+
+########## FILE: logo.py
+import numpy as np, cv2, pickle
+from scipy import ndimage as ndi
+from tracer import trace
+m=np.load('src/logo_mask.npy').astype(bool)
+H,W=m.shape; Y,X=np.mgrid[0:H,0:W]; R=np.hypot(X-1114,Y-1114)
+L=m&(R>510)&(R<900)
+lab,n=ndi.label(L); sz=ndi.sum(L,lab,range(1,n+1))
+L=np.isin(lab,[i+1 for i,v in enumerate(sz) if v>500])
+# fill tiny holes (<0.3mm wide) in separator dots: holes with area < 600px
+filled=ndi.binary_fill_holes(L); holes=filled&~L
+hl,hn=ndi.label(holes); hs=ndi.sum(holes,hl,range(1,hn+1))
+for i,v in enumerate(hs):
+    if v<600: L[hl==i+1]=True
+print('letters/dots comps', ndi.label(L)[1], 'holes filled', sum(1 for v in hs if v<600))
+# smooth edges a little before tracing (anti wavy): blur+threshold on 2x
+big=cv2.resize(L.astype(np.uint8)*255,None,fx=2,fy=2,interpolation=cv2.INTER_CUBIC)
+big=cv2.GaussianBlur(big,(0,0),2.0)>127
+subs=trace(big,turd=20,alphamax=1.1,opttol=0.3)
+subs=[[(op,[(x/2-1114,y/2-1114) for x,y in pts]) for op,pts in s] for s in subs]  # centered px coords
+rmin=R[L].min(); rmax=R[L].max()
+pickle.dump({'subs':subs,'rmin':float(rmin),'rmax':float(rmax)},open('logo_vec.pkl','wb'))
+print('letters r range px',rmin,rmax,'subpaths',len(subs))
+
+########## FILE: build.py
+import json, pickle, math, sys
+sys.path.insert(0,'.')
+from vec import *
+from shapely.geometry import Polygon, box, MultiPolygon
+from shapely.ops import unary_union
+PT=72.0
+BL=4.5                      # bleed 1/16 in
+TW,TH=8.5*PT,6.0*PT         # flat outside spread (folded 4.25 x 6 portrait)
+W,H=TW+2*BL,TH+2*BL
+FOLD=4.25*PT
+def X(xin,panel): return BL+(0 if panel=='back' else FOLD)+xin*PT
+def Y(yin): return BL+yin*PT
+JR=font('fonts/jost-latin-400-normal.ttf'); JM=font('fonts/jost-latin-500-normal.ttf'); JI=font('fonts/jost-latin-400-italic.ttf')
+LP=[]; DB=[]   # letterpress charcoal plate, blind deboss plate (lists of subs)
+# ---------- FRONT: magnolia
+P=json.load(open('mag_place.json')); V=pickle.load(open('mag_vec.pkl','rb'))
+b0,a0=P['nb_bbox'][0],P['nb_bbox'][1]; s=P['s']*PT
+def magT(subs): return transform_subs(subs,s,s,X(P['bx0'],'front')-b0*s,Y(P['by0'])-a0*s)
+mag=magT(V['mag']); ko=magT(V['ko'])
+LP+=mag
+# ---------- FRONT: line band (16 lines, 0.15 mm, bleed top/bottom), knocked out behind the flowers
+def flatten(sub,n=12):
+    pts=[]; cur=None
+    for op,p in sub:
+        if op=='M': cur=p[0]; pts.append(cur)
+        elif op=='L': cur=p[0]; pts.append(cur)
+        elif op=='C':
+            p0=cur
+            for k in range(1,n+1):
+                t=k/n; mt=1-t
+                pts.append((mt**3*p0[0]+3*mt*mt*t*p[0][0]+3*mt*t*t*p[1][0]+t**3*p[2][0], mt**3*p0[1]+3*mt*mt*t*p[0][1]+3*mt*t*t*p[1][1]+t**3*p[2][1]))
+            cur=p[2]
+    return pts
+polys=[Polygon(flatten(sb)) for sb in ko]
+polys=[p.buffer(0) for p in polys if len(p.exterior.coords)>3]
+# even-odd: outer shapes minus holes -> just union all outers (holes irrelevant for silhouette)
+KO=unary_union(polys)
+LW=0.15/25.4*PT
+pitch=(4.006-2.40)/15
+NLINES=16
+band=[]
+for k in range(NLINES):
+    xc=X(2.40+k*pitch,'front')
+    r=box(xc-LW/2,0,xc+LW/2,H)
+    d=r.difference(KO)
+    geoms=[d] if d.geom_type=='Polygon' else list(getattr(d,'geoms',[]))
+    for g in geoms:
+        if g.is_empty or g.area<0.05: continue
+        c=list(g.exterior.coords)
+        band.append([('M',[c[0]])]+[('L',[p]) for p in c[1:]]+[('Z',[])])
+LP+=band
+# ---------- BACK: text in charcoal letterpress
+cx=2.125
+CAPS='VASHON ISLAND, WA'; URL='buildgrowplay.com'
+size1=8.0; tr=(1.56*PT-text_width(JR,CAPS,size1))/(len(CAPS)-1)/size1*1000
+t1,w1=text_subs(JR,CAPS,size1,X(cx,'back'),Y(5.34),tracking=tr,anchor='m')
+size2=9.4; tr2=min(60,(1.13*PT-text_width(JI,URL,size2))/(len(URL)-1)/size2*1000)
+t2,w2=text_subs(JI,URL,size2,X(cx,'back'),Y(5.54),tracking=tr2,anchor='m')
+print('url tracking',tr2,'url width in',w2/PT)
+LPT=t1+t2
+print('caps %.2fpt tracking %d  url %.2fpt'%(size1,tr,size2))
+# ---------- BACK: round logo, blind deboss (no ink)
+L=pickle.load(open('logo_vec.pkl','rb'))
+mmpt=PT/25.4; k=mmpt/66.3     # source px -> pt (letters at 1.25in-badge scale)
+R_OUT=16.60
+lcx,lcy=X(cx,'back'),Y(5.06)-R_OUT*mmpt
+DB+=transform_subs(L['subs'],k,k,lcx,lcy)
+for ri,ro in [(7.10,7.70),(14.30,14.90),(15.90,R_OUT)]:
+    DB+=ring_subs(lcx,lcy,ri*mmpt,ro*mmpt)
+json.dump({'W':W,'H':H,'BL':BL,'logo_c':[lcx,lcy],'logo_D_mm':2*R_OUT,'caps_pt':size1,'url_pt':size2},open('layout.json','w'))
+pickle.dump({'LPT':LPT,'LP':LP,'DB':DB,'W':W,'H':H,'BL':BL},open('plates.pkl','wb'))
+print('logo D mm',2*R_OUT,'in',round(2*R_OUT/25.4,3))
+
+########## FILE: write.py
+import pickle, sys, pymupdf as fitz
+sys.path.insert(0,'.')
+from vec import to_pdf_ops, to_svg_d, rect_subs
+D=pickle.load(open('plates.pkl','rb')); W,H,BL=D['W'],D['H'],D['BL']
+FOLDX=BL+4.25*72
+OUT='out/'; import os; os.makedirs(OUT,exist_ok=True)
+N='PP-2026-1227_'
+def pdf(groups, path, strokes=None):
+    ops=['q']
+    for subs,rule in groups:
+        ops.append('0 0 0 1 k'); ops.append(to_pdf_ops(subs,H)); ops.append('f*' if rule=='eo' else 'f')
+    for (subs,cmyk,w,dash) in (strokes or []):
+        ops.append('%.3f %.3f %.3f %.3f K %.3f w %s 0 d'%(*cmyk,w,dash)); ops.append(to_pdf_ops(subs,H)); ops.append('S')
+    ops.append('Q')
+    doc=fitz.open(); pg=doc.new_page(width=W,height=H)
+    pg.draw_rect(fitz.Rect(0,0,1,1),color=(0,0,0),width=0.1)
+    doc.update_stream(pg.get_contents()[0],('\n'.join(ops)+'\n').encode())
+    pg.set_trimbox(fitz.Rect(BL,BL,W-BL,H-BL)); pg.set_bleedbox(pg.rect)
+    doc.set_metadata({'title':os.path.basename(path),'creator':'Peppermint Prepress'})
+    doc.save(path,garbage=3,deflate=True)
+LP=D['LP']; DB=D['DB']; LPT=D['LPT']
+pdf([(LP,'eo'),(LPT,'nz')], OUT+N+'OUTSIDE_1-LETTERPRESS-PANTONE-432U-K100_v01.pdf')
+pdf([(DB,'eo')], OUT+N+'OUTSIDE_2-BLIND-DEBOSS-K100_v01.pdf')
+trim=[[('M',[(BL,BL)]),('L',[(W-BL,BL)]),('L',[(W-BL,H-BL)]),('L',[(BL,H-BL)]),('Z',[])]]
+fold=[[('M',[(FOLDX,BL)]),('L',[(FOLDX,H-BL)])]]
+pdf([], OUT+N+'OUTSIDE_3-DIE-CUT-SCORE_v01.pdf', strokes=[(trim,(0,1,0,0),0.5,'[]'),(fold,(1,0,0,0),0.5,'[4 3]')])
+# SVG master (layers)
+svg=[f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}pt" height="{H}pt" viewBox="0 0 {W} {H}">',
+ f'<rect id="STOCK" width="{W}" height="{H}" fill="#f3f0e8"/>',
+ f'<g id="LETTERPRESS-PANTONE-432U"><path fill="#3a3f45" fill-rule="evenodd" d="{to_svg_d(LP)}"/><path fill="#3a3f45" fill-rule="nonzero" d="{to_svg_d(LPT)}"/></g>',
+ f'<g id="BLIND-DEBOSS" opacity="0.35"><path fill="#b9b2a4" fill-rule="evenodd" d="{to_svg_d(DB)}"/></g>',
+ f'<g id="CUT"><rect x="{BL}" y="{BL}" width="{W-2*BL}" height="{H-2*BL}" fill="none" stroke="#ff00ff" stroke-width="0.5"/></g>',
+ f'<g id="CREASE"><line x1="{FOLDX}" y1="{BL}" x2="{FOLDX}" y2="{H-BL}" stroke="#00aeef" stroke-width="0.5" stroke-dasharray="4 3"/></g>','</svg>']
+open(OUT+N+'OUTSIDE_master_v01.svg','w').write('\n'.join(svg))
+# K100 svg masks for review
+for nm,subs,tx in [('OUTSIDE_1-LETTERPRESS-PANTONE-432U-K100_v01',LP,LPT),('OUTSIDE_2-BLIND-DEBOSS-K100_v01',DB,[])]:
+    extra=f'<path fill="#000" fill-rule="nonzero" d="{to_svg_d(tx)}"/>' if tx else ''
+    open(OUT+N+nm+'.svg','w').write(f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}pt" height="{H}pt" viewBox="0 0 {W} {H}"><rect width="{W}" height="{H}" fill="#fff"/><path fill="#000" fill-rule="evenodd" d="{to_svg_d(subs)}"/>{extra}</svg>')
+print('ok')
+
+########## FILE: flats.py
+import pymupdf as fitz, numpy as np, cv2
+from PIL import Image
+DPI=300
+def rast(path):
+    p=fitz.open(path)[0]; pm=p.get_pixmap(dpi=DPI,colorspace=fitz.csGRAY)
+    a=np.frombuffer(pm.samples,np.uint8).reshape(pm.height,pm.width)
+    return 1-a/255.0
+N='out/PP-2026-1227_'
+lp=rast(N+'OUTSIDE_1-LETTERPRESS-PANTONE-432U-K100_v01.pdf'); db=rast(N+'OUTSIDE_2-BLIND-DEBOSS-K100_v01.pdf')
+bl=int(round(4.5/72*DPI)); H,W=lp.shape
+rng=np.random.default_rng(3)
+paper=np.array([243,240,232],float)
+tex=cv2.GaussianBlur(rng.normal(0,1,(H,W)),(0,0),1.2)*3.0+cv2.GaussianBlur(rng.normal(0,1,(H,W)),(0,0),6)*2.0
+img=np.ones((H,W,3))*paper+tex[...,None]
+def relief(mask,depth,blur):
+    g=cv2.GaussianBlur(mask,(0,0),blur)
+    gx=cv2.Sobel(g,cv2.CV_64F,1,0,ksize=3); gy=cv2.Sobel(g,cv2.CV_64F,0,1,ksize=3)
+    # pressed in: light from upper-left -> wall facing down-right lit
+    return (gx+gy)*depth
+img-=relief(db,95,2.2)[...,None]          # blind deboss: shadow only, no ink
+img-=(cv2.GaussianBlur(db,(0,0),3)*6)[...,None]
+img-=relief(lp,35,1.2)[...,None]
+ink=np.array([58,62,68],float)
+a=np.clip(lp,0,1)[...,None]
+img=img*(1-a*0.93)+ink*a*0.93
+img=np.clip(img,0,255).astype(np.uint8)
+full=Image.fromarray(img)
+fold=bl+int(round(4.25*DPI))
+back=full.crop((bl,bl,fold,H-bl)); front=full.crop((fold,bl,W-bl,H-bl))
+back.save('out/flat_back.png'); front.save('out/flat_front.png')
+# K100 tiles
+for nm,m in [('tile_lp',lp),('tile_db',db)]:
+    Image.fromarray((255-np.clip(m,0,1)*255).astype(np.uint8)).save(f'out/{nm}.png')
+print(front.size, back.size)
+
+########## FILE: comp.py
+import cv2, numpy as np
+R=cv2.imread('src/r2.png').astype(np.float32)
+H,W=R.shape[:2]
+faces=[('out/flat_front.png',[(242,229),(1018,268),(1020,1428),(270,1352)]),
+       ('out/flat_back.png',[(1553,482),(2271,665),(1902,1508),(1161,1317)])]
+out=R.copy()
+paper=np.array([232,240,243],np.float32)  # BGR of flat paper
+for fp,q in faces:
+    F=cv2.imread(fp).astype(np.float32)
+    h,w=F.shape[:2]
+    M=cv2.getPerspectiveTransform(np.float32([(0,0),(w,0),(w,h),(0,h)]),np.float32(q))
+    mask=cv2.warpPerspective(np.ones((h,w),np.float32),M,(W,H))
+    inner=cv2.erode(mask,np.ones((3,3),np.uint8))
+    # base lighting: remove art by large median of face pixels
+    ys,xs=np.where(inner>0.5)
+    sel=np.random.default_rng(0).choice(len(xs),min(40000,len(xs)),replace=False); xs,ys=xs[sel],ys[sel]
+    def feats(x,y): x=x/W; y=y/H; return np.stack([np.ones_like(x),x,y,x*x,x*y,y*y,x**3,y**3],1)
+    A=feats(xs.astype(float),ys.astype(float))
+    base=np.zeros_like(R)
+    YY,XX=np.mgrid[0:H,0:W]; Af=feats(XX.ravel().astype(float),YY.ravel().astype(float))
+    for ch in range(3):
+        v=R[ys,xs,ch]; keep=np.ones(len(v),bool)
+        for it in range(3):
+            coef,*_=np.linalg.lstsq(A[keep],v[keep],rcond=None); res=v-A@coef; keep=res>-np.percentile(np.abs(res),60)
+        base[...,ch]=(Af@coef).reshape(H,W)
+    tex=R-cv2.GaussianBlur(R,(0,0),4); tex=np.clip(tex,-6,6)*0.5
+    base=base+cv2.GaussianBlur(tex,(0,0),0.5)*0
+    ratio=cv2.warpPerspective(F/paper,M,(W,H),flags=cv2.INTER_AREA,borderValue=(1,1,1))
+    comp=np.clip(base*ratio,0,255)
+    a=cv2.GaussianBlur(inner,(0,0),1.5)[...,None]
+    out=out*(1-a)+comp*a
+cv2.imwrite('out/render_v1.jpg',out.astype(np.uint8),[cv2.IMWRITE_JPEG_QUALITY,92])
+cv2.imwrite('chk_render.jpg',cv2.resize(out.astype(np.uint8),(1200,896)))
+
+########## FILE: sheet.py
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+import sys; sys.path.insert(0,'.')
+from pp_brand import paste_logo, FOOTER
+FB='fonts/jost-latin-500-normal.ttf'; FR='fonts/jost-latin-400-normal.ttf'
+def F(s,b=False): return ImageFont.truetype(FB if b else FR,s)
+INK=(32,30,30); MUTE=(110,104,98); BG=(250,249,246); LINE=(220,215,208)
+W=2400
+def shadowed(card, scale):
+    c=card.resize((int(card.width*scale),int(card.height*scale)),Image.LANCZOS)
+    pad=40; sh=Image.new('RGBA',(c.width+2*pad,c.height+2*pad),(0,0,0,0))
+    m=Image.new('L',sh.size,0); ImageDraw.Draw(m).rectangle((pad+6,pad+10,pad+c.width+6,pad+c.height+10),fill=90)
+    m=m.filter(ImageFilter.GaussianBlur(14)); sh.putalpha(m)
+    base=Image.new('RGBA',sh.size,(0,0,0,0)); base=Image.alpha_composite(base,Image.new('RGBA',sh.size,(60,50,40,0)))
+    out=Image.new('RGBA',sh.size,(0,0,0,0)); blk=Image.new('RGBA',sh.size,(40,35,30,255)); blk.putalpha(m); out=Image.alpha_composite(out,blk)
+    out.paste(c,(pad,pad)); return out, pad
+def page1():
+    H=3150; s=Image.new('RGB',(W,H),BG); d=ImageDraw.Draw(s)
+    paste_logo(s,(120,90),56)
+    d.text((W-120,92),'PROOF v1  ·  PP-2026-1227',font=F(46,True),fill=INK,anchor='ra')
+    d.text((W-120,152),'Build Grow Play  ·  folded thank-you cards  ·  250',font=F(30),fill=MUTE,anchor='ra')
+    d.line((120,215,W-120,215),fill=LINE,width=2)
+    front=Image.open('out/flat_front.png'); back=Image.open('out/flat_back.png')
+    sc=900/front.width
+    y0=330
+    for i,(lab,img) in enumerate([('FRONT  (outside, as it stands)',front),('BACK  (outside)',back)]):
+        x0=120+i*1080
+        im,p=shadowed(img,sc); s.paste(im,(x0-p,y0-p),im)
+        d.text((x0,y0-60),lab,font=F(30,True),fill=INK)
+        d.text((x0,y0+im.height-2*p+18),'4.25 x 6 in folded, portrait  ·  shown at full trim',font=F(24),fill=MUTE)
+    # inside note
+    xi=120+2*1080-260
+    d.text((2160-40,y0-60),'',font=F(24))
+    yb=y0+int(front.height*sc)+110
+    d.line((120,yb,W-120,yb),fill=LINE,width=2)
+    d.text((120,yb+40),'INSIDE',font=F(30,True),fill=INK)
+    d.text((120,yb+90),'Blank. The letterpress bite on the front shows inside the front panel as a soft raised shadow of the branch, and the pressed logo shows as a small bump inside the back.',font=F(27),fill=INK)
+    # spec box
+    ys=yb+190
+    d.text((120,ys),'SPEC  (as ordered)',font=F(30,True),fill=INK)
+    spec=[('Quantity','250 folded cards + 250 matching blank envelopes'),
+          ('Size','4.25 x 6 in folded, portrait (8.5 x 6 in flat, scored)'),
+          ('Paper','Soft-white 100% cotton, thick felt finish'),
+          ('Front','Magnolia branch and line band, letterpress in charcoal (PANTONE 432 U)'),
+          ('Back','Round logo blind debossed (no ink); Vashon Island, WA and buildgrowplay.com in charcoal'),
+          ('Inside','Blank'),
+          ('Envelopes','Matching blank envelopes included')]
+    yy=ys+60
+    for k,v in spec:
+        d.text((120,yy),k,font=F(27,True),fill=INK); d.text((460,yy),v,font=F(27),fill=INK); yy+=50
+    yy+=40
+    d.line((120,yy,W-120,yy),fill=LINE,width=2)
+    d.text((120,yy+40),'Check every word, the line band and the logo size.',font=F(30,True),fill=INK)
+    d.text((120,yy+95),'Colours on screen are a guide; the ink is mixed to PANTONE 432 U on the cotton. Nothing prints until you approve.',font=F(27),fill=MUTE)
+    paste_logo  # footer
+    from pp_brand import logo_png
+    d.text((120,H-90),'Peppermint  ·  printpeppermint.com',font=F(24),fill=MUTE)
+    return s
+def tile(path,lab,sub,w=700):
+    im=Image.open(path).convert('L'); im=im.resize((w,int(im.height*w/im.width)),Image.LANCZOS)
+    return im,lab,sub
+def page2():
+    H=3300; s=Image.new('RGB',(W,H),BG); d=ImageDraw.Draw(s)
+    paste_logo(s,(120,90),56)
+    d.text((W-120,92),'PROOF v1  ·  PP-2026-1227  ·  plates & your art',font=F(46,True),fill=INK,anchor='ra')
+    d.line((120,215,W-120,215),fill=LINE,width=2)
+    d.text((120,260),'WHAT EACH PASS PRINTS  (black = where it goes, white = bare cotton; outside sheet, back | front)',font=F(28,True),fill=INK)
+    y=330
+    for path,lab in [('out/tile_lp.png','Letterpress  ·  charcoal PANTONE 432 U'),('out/tile_db.png','Blind deboss  ·  no ink')]:
+        im=Image.open(path).convert('L'); w=1040; im=im.resize((w,int(im.height*w/im.width)),Image.LANCZOS)
+        x=120 if 'lp' in path else 1240
+        s.paste(im,(x,y)); d.rectangle((x,y,x+w,y+im.height),outline=(170,165,158),width=2)
+        d.text((x,y+im.height+18),lab,font=F(27,True),fill=INK)
+    d.text((120,y+im.height+70),'Fold line runs down the centre: back on the left, front on the right.',font=F(25),fill=MUTE)
+    y2=y+im.height+170
+    d.line((120,y2,W-120,y2),fill=LINE,width=2)
+    d.text((120,y2+40),'YOUR ART  /  WHAT PRINTS',font=F(30,True),fill=INK)
+    src=Image.open('src/screenshot.jpg')
+    pairs=[(src.crop((180,975,470,1280)),'out/flat_front.png',(int(0.95*300),int(1.75*300),int(3.65*300),int(4.80*300)),'Magnolia: same branch, every bloom and bud kept. The grey wash in your mockup becomes fine hatch lines, because letterpress prints one solid ink.'),
+           (src.crop((180,85,740,640)),'out/flat_back.png',(int(1.40*300),int(3.68*300),int(2.85*300),int(5.13*300)),'Logo: your badge traced as is, pressed in with no ink. The rings are a touch heavier and it sits about 1.3 in wide so the letters stay crisp in thick cotton.')]
+    yy=y2+110
+    for a,bp,box,note in pairs:
+        b=Image.open(bp).crop(box)
+        h=620; a2=a.resize((int(a.width*h/a.height),h),Image.LANCZOS); b2=b.resize((int(b.width*h/b.height),h),Image.LANCZOS)
+        s.paste(a2,(120,yy)); s.paste(b2,(120+a2.width+60,yy))
+        d.text((120,yy+h+14),'Your art',font=F(25,True),fill=MUTE); d.text((120+a2.width+60,yy+h+14),'What prints',font=F(25,True),fill=MUTE)
+        tx=120+a2.width+b2.width+130
+        import textwrap
+        for i,ln in enumerate(textwrap.wrap(note,34)): d.text((tx,yy+30+i*44),ln,font=F(28),fill=INK)
+        yy+=h+110
+    d.text((120,H-90),'Peppermint  ·  printpeppermint.com',font=F(24),fill=MUTE)
+    return s
+def page3():
+    r=Image.open('out/render_v1.jpg'); w=W-240; r=r.resize((w,int(r.height*w/r.width)),Image.LANCZOS)
+    H=r.height+420; s=Image.new('RGB',(W,H),BG); d=ImageDraw.Draw(s)
+    paste_logo(s,(120,90),56)
+    d.text((W-120,92),'PREVIEW PHOTO  ·  PP-2026-1227',font=F(46,True),fill=INK,anchor='ra')
+    d.line((120,215,W-120,215),fill=LINE,width=2)
+    s.paste(r,(120,250))
+    d.text((120,250+r.height+30),'AI production simulation built from the proof art above. Go by the flat proof and the PANTONE number; the photo is for feel.',font=F(26),fill=MUTE)
+    d.text((120,H-80),'Peppermint  ·  printpeppermint.com',font=F(24),fill=MUTE)
+    return s
+p1,p2,p3=page1(),page2(),page3()
+for i,p in enumerate([p1,p2,p3],1): p.save(f'out/sheet_p{i}.png')
+# single tall JPG proof
+tot=Image.new('RGB',(W,p1.height+p2.height+p3.height),BG)
+y=0
+for p in (p1,p2,p3): tot.paste(p,(0,y)); y+=p.height
+tot.save('out/PP-2026-1227_proof_v1.jpg',quality=90)
+tot.resize((1600,int(tot.height*1600/W)),Image.LANCZOS).save('out/PP-2026-1227_proof_v1_1600.jpg',quality=88)
+p1.convert('RGB').save('out/PP-2026-1227_proof_v1.pdf',save_all=True,append_images=[p2.convert('RGB'),p3.convert('RGB')],resolution=200)
+print(tot.size)
+
+########## FILE: key.py
+from PIL import Image, ImageDraw, ImageFont
+import sys; sys.path.insert(0,'.')
+from pp_brand import paste_logo
+sha=open('out/sha.txt').read().strip()
+FB='fonts/jost-latin-500-normal.ttf'; FR='fonts/jost-latin-400-normal.ttf'
+W,H=2550,3300; s=Image.new('RGB',(W,H),'white'); d=ImageDraw.Draw(s)
+paste_logo(s,(150,120),60)
+d.text((W-150,125),'PRODUCTION KEY · PP-2026-1227 · plates v01',font=ImageFont.truetype(FB,46),fill=(20,20,20),anchor='ra')
+rows=[('Order','PP-2026-1227 (QR-2026-1725) · paid 25 Nov 2026 · approved proof: v1 (pending approval)'),
+('Product','Folded thank-you card, 4.25 x 6 in portrait, 8.5 x 6 in flat, scored + folded (fold on the left edge of the front)'),
+('Quantity','250 cards + 250 matching blank envelopes (A6 4.75 x 6.5 in, soft white, unprinted)'),
+('Stock','Soft-white 100% cotton, thick felt finish (as quoted). Inside blank.'),
+('Outside, front panel','Letterpress, 1 ink: charcoal PANTONE 432 U · magnolia branch + 16-line band (0.15 mm lines, bleed top/bottom; lines stop behind the flowers)'),
+('Outside, back panel','Letterpress PANTONE 432 U: VASHON ISLAND, WA (8 pt caps) + buildgrowplay.com (9.4 pt italic) · Blind deboss (no ink): round logo 33.2 mm / 1.31 in'),
+('Impression','Deep letterpress bite is wanted (customer told the branch shows as a soft relief inside). Deboss bump shows inside the back.'),
+('Files','OUTSIDE_1-LETTERPRESS-PANTONE-432U-K100_v01.pdf · OUTSIDE_2-BLIND-DEBOSS-K100_v01.pdf · OUTSIDE_3-DIE-CUT-SCORE_v01.pdf (magenta = trim, cyan dashed = score) · OUTSIDE_master_v01.svg'),
+('Bleed / boxes','1/16 in bleed, TrimBox 8.5 x 6 in, 0 fonts, all plates K100 vector'),
+('In-hand date','None given · ship ground to Vashon Island, WA · priority: no'),
+('PAY-ATTENTION','1) Deboss counters in B/R/P/A ~0.5 mm and some serifs 0.5 mm (blind guide 1.0 / 0.6 mm): keep crisp, do not over-press. 2) Magnolia hatch strokes thickened to >= 0.12 mm; a few tapered tips at the 0.1 mm floor. 3) Score before folding the thick cotton so the spine does not crack.'),
+('Proof JPG SHA-256',sha)]
+y=300; fb=ImageFont.truetype(FB,34); fr=ImageFont.truetype(FR,34)
+import textwrap
+for k,v in rows:
+    d.text((150,y),k,font=fb,fill=(20,20,20))
+    for i,ln in enumerate(textwrap.wrap(v,78)): d.text((700,y+i*48),ln,font=fr,fill=(20,20,20))
+    y+=max(1,len(textwrap.wrap(v,78)))*48+40
+lp=Image.open('out/tile_lp.png').convert('RGB'); db=Image.open('out/tile_db.png').convert('RGB')
+w=1080
+for i,(im,lab) in enumerate([(lp,'Letterpress · PANTONE 432 U (K100 plate)'),(db,'Blind deboss · no ink (K100 plate)')]):
+    t=im.resize((w,int(im.height*w/im.width))); x=150+i*(w+90); s.paste(t,(x,y+20)); d.rectangle((x,y+20,x+w,y+20+t.height),outline=(150,150,150),width=2)
+    d.text((x,y+40+t.height),lab,font=fr,fill=(20,20,20))
+d.text((150,H-120),'Peppermint · printpeppermint.com · internal production key, not for the customer',font=ImageFont.truetype(FR,28),fill=(110,110,110))
+s.save('out/PP-2026-1227_Production-Key_v01.pdf',resolution=300)
+print('ok',y)

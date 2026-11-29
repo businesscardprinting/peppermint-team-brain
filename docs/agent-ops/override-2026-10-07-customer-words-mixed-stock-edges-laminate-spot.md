@@ -1,0 +1,10 @@
+# Standing override 2026-10-07 (Austin, Cowork, QR-2026-1080 Mad Systems requote)
+
+Applies to every customer-facing message, quote spec and quoting agent. Wins over older playbooks.
+
+1. **Never write "China" in customer emails or quotes.** Say "production", "our press team" or "the warehouse". This is already in `agent_settings.banned_terms`; it also applies to Cowork chats and hand-written messages.
+2. **Painted edges need the same stock on every ply.** A duplex of black dyed paper over white paper takes edge paint at two absorption rates: bright on the white ply, muddy on the black, and the edge looks lopsided. When edges are painted, build every ply from the same white stock and print the colour or black. Steer customers away from mixed-stock duplex plus painted edges, and explain why in one line.
+3. **Spot colour on soft-touch or matte-laminated stock carries a premium.** The ink sits on the laminate's plastic film instead of soaking into the fibres, so sheets dry about 24 h before the next step and tie up the press. Price it in, and tell customers the plain reason ("it has to dry about a day"). Never name the vendor or the country.
+4. **Requote pattern Austin asked for:** archive options that are far off on spec or price (keep the old JSON in an internal note). Lead with one recommended option at one price for the customer's exact sets (e.g. 2 × 1,000 + 2 × 750). Then offer the identical spec on uncoated stock 15–30 % cheaper, without dropping below the 2.5× floor. On uncoated, raised UV becomes a clear raised gloss.
+5. **Rich black pair Austin specified for black-on-black illustration on white soft-touch:** rich black C60 M40 Y40 K100 for the illustration, and a muted black about 10 points lighter (C50 M30 Y30 K100) for the background. Add raised UV (~50 µm, uniform, bubbly) on the illustration for the wet/dimensional look.
+6. **Apologise plainly when a call went badly.** Austin is fine with agents saying he was busy and over-caffeinated, owning it, and explaining that the long explanation was needed to give the customer the facts.

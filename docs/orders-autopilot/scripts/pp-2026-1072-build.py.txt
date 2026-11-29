@@ -1,0 +1,100 @@
+# PP-2026-1072 Paco build bundle (run 353 fork P2). Fonts: @fontsource/eb-garamond latin 400/500 woff2 (cdn.jsdelivr.net) -> ttf in /home/claude/p2/fonts. Plate = one spot PANTONE 7533 U, 3.5x2 + 1/8in bleed.
+######## FILE: lib/p2lib.py ########
+import io
+from fontTools.ttLib import TTFont
+from fontTools.pens.basePen import BasePen
+from reportlab.pdfgen import canvas as rcanvas
+class Rec(BasePen):
+    def __init__(s,gs,tf): super().__init__(gs); s.ops=[]; s.tf=tf
+    def _moveTo(s,p): s.ops.append(('M',s.tf(p)))
+    def _lineTo(s,p): s.ops.append(('L',s.tf(p)))
+    def _curveToOne(s,a,b,c): s.ops.append(('C',s.tf(a),s.tf(b),s.tf(c)))
+    def _qCurveToOne(s,a,b):
+        p0=s._getCurrentPoint(); c1=(p0[0]+2/3*(a[0]-p0[0]),p0[1]+2/3*(a[1]-p0[1])); c2=(b[0]+2/3*(a[0]-b[0]),b[1]+2/3*(a[1]-b[1]))
+        s.ops.append(('C',s.tf(c1),s.tf(c2),s.tf(b)))
+    def _closePath(s): s.ops.append(('Z',))
+    def _endPath(s): s.ops.append(('Z',))
+_f={}
+def font(fn):
+    if fn not in _f:
+        f=TTFont(fn); _f[fn]=(f,f.getGlyphSet(),f.getBestCmap(),f['hmtx'],f['head'].unitsPerEm)
+    return _f[fn]
+def kern(f):
+    return {}
+def text_width(fn,txt,size,tr=0.0):
+    f,gs,cm,hm,upm=font(fn); return sum(hm[cm[ord(c)]][0]*size/upm for c in txt)+tr*(len(txt)-1)
+def text_ops(fn,txt,size,x,y,align='l',tr=0.0):
+    f,gs,cm,hm,upm=font(fn); tw=text_width(fn,txt,size,tr)
+    if align=='c': x-=tw/2
+    elif align=='r': x-=tw
+    ops=[]; cx=x; s=size/upm
+    for ch in txt:
+        g=cm[ord(ch)]; tf=(lambda ox:(lambda p:(ox+p[0]*s,y-p[1]*s)))(cx)
+        pen=Rec(gs,tf); gs[g].draw(pen); ops+=pen.ops; cx+=hm[g][0]*s+tr
+    return ops,tw
+def rect_ops(x,y,w,h): return [('M',(x,y)),('L',(x+w,y)),('L',(x+w,y+h)),('L',(x,y+h)),('Z',)]
+class Doc:
+    def __init__(s,tw,th,b=9):
+        s.tw,s.th,s.b=tw,th,b; s.W=tw+2*b; s.H=th+2*b; s.items=[]
+    def add(s,layer,ops,fill=None,stroke=None,lw=None):
+        ops=[(o[0],)+tuple((p[0]+s.b,p[1]+s.b) for p in o[1:]) for o in ops]
+        s.items.append(dict(layer=layer,ops=ops,fill=fill,stroke=stroke,lw=lw))
+    def text(s,layer,fn,txt,size,x,y,align='l',tr=0.0,fill=(0,0,0,1)):
+        ops,tw=text_ops(fn,txt,size,x,y,align,tr); s.add(layer,ops,fill=fill); return tw
+    def pdf(s,fn,layers,title='',spot=None):
+        from reportlab.lib.colors import CMYKColorSep
+        c=rcanvas.Canvas(fn,pagesize=(s.W,s.H)); c.setTitle(title); c.setAuthor('Peppermint Prepress'); H=s.H
+        for it in s.items:
+            if it['layer'] not in layers: continue
+            p=c.beginPath()
+            for o in it['ops']:
+                if o[0]=='M': p.moveTo(o[1][0],H-o[1][1])
+                elif o[0]=='L': p.lineTo(o[1][0],H-o[1][1])
+                elif o[0]=='C': p.curveTo(o[1][0],H-o[1][1],o[2][0],H-o[2][1],o[3][0],H-o[3][1])
+                else: p.close()
+            if it['fill'] is not None:
+                if spot: c.setFillColor(CMYKColorSep(*it['fill'],spotName=spot,density=1))
+                else: c.setFillColorCMYK(*it['fill'])
+            if it['stroke'] is not None: c.setStrokeColorCMYK(*it['stroke']); c.setLineWidth(it['lw'])
+            c.drawPath(p,fill=1 if it['fill'] is not None else 0,stroke=1 if it['stroke'] is not None else 0,fillMode=1)
+        c.showPage(); c.save()
+        import pikepdf
+        pd=pikepdf.open(fn,allow_overwriting_input=True); pg=pd.pages[0]
+        if '/Font' in pg.Resources: del pg.Resources['/Font']
+        import re as _re
+        cs=pg.Contents.read_bytes() if not isinstance(pg.Contents,pikepdf.Array) else b''.join(x.read_bytes() for x in pg.Contents)
+        cs=_re.sub(rb'BT\s.*?ET\s*',b'',cs,flags=_re.S); pg.Contents=pd.make_stream(cs)
+        b=s.b; pg.TrimBox=[b,b,s.W-b,s.H-b]; pg.BleedBox=[0,0,s.W,s.H]; pg.ArtBox=[b,b,s.W-b,s.H-b]; pd.save(fn)
+    def svg(s,fn,colors,bg=None):
+        out=[f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="{s.W}pt" height="{s.H}pt" viewBox="0 0 {s.W} {s.H}">']
+        if bg: out.append(f'<rect width="{s.W}" height="{s.H}" fill="{bg}"/>')
+        for L in dict.fromkeys(i['layer'] for i in s.items):
+            out.append(f'<g id="{L}" inkscape:label="{L}" inkscape:groupmode="layer">')
+            for it in s.items:
+                if it['layer']!=L: continue
+                d=''.join('Z' if o[0]=='Z' else o[0]+' '.join('%.3f %.3f'%p for p in o[1:]) for o in it['ops'])
+                col=colors.get(L,'#000')
+                if it['fill'] is not None: out.append(f'<path d="{d}" fill="{col}"/>')
+                else: out.append(f'<path d="{d}" fill="none" stroke="{col}" stroke-width="{it["lw"]}"/>')
+            out.append('</g>')
+        out.append('</svg>'); open(fn,'w').write('\n'.join(out))
+######## FILE: 1072/b1072.py ########
+import sys; sys.path.insert(0,'/home/claude/p2/lib')
+from p2lib import *
+R='/home/claude/p2/fonts/ebg-400.ttf'; M='/home/claude/p2/fonts/ebg-500.ttf'
+TW,TH=252,144
+O='/home/claude/p2/1072/out/PP-2026-1072_'
+D=Doc(TW,TH)
+L='FRONT_1-LETTERPRESS-PMS7533U'
+INK=(0,0,0,1)
+cx=TW/2
+lines=[('PACO CHANSEAU',11.0,1.9,63.5,R),
+       ('[phone removed]   ·   paco@cafeleurope.com',7.6,0.25,93.0,M),
+       ('Café l’Europe   ·   331 South County Road   ·   Palm Beach',6.6,0.3,121.0,M)]
+for t,sz,tr,y,fn in lines:
+    w=D.text(L,fn,t,sz,cx,y,'c',tr,fill=INK)
+    print(t,'size',sz,'width pt',round(w,1),'margin mm',round((TW-w)/2/72*25.4,2))
+D.add('CUT',rect_ops(0,0,TW,TH),stroke=(0,0,0,1),lw=0.25)
+D.pdf(O+L+'_v01.pdf',[L],title='PP-2026-1072 '+L+' v01',spot='PANTONE 7533 U')
+D.pdf(O+'CUT_v01.pdf',['CUT'],title='PP-2026-1072 CUT 3.5 x 2 in square corners')
+D.svg(O+'FRONT_master_v01.svg',{L:'#6B5A4E','CUT':'#ff00ff'},bg='#EFE6D8')

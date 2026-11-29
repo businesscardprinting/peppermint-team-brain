@@ -1,0 +1,8 @@
+# STUB — this data file was moved to Google Drive (housekeeper, 2026-10-05)
+
+Original: `claude/buy-now/buy-now-catalog-v1.csv` (40,503 bytes, CRLF line endings). 166 lines (header + 165 rows): Sep 30 2026 Buy Now catalog v1, SKU × quantity ladders for business cards, weddings, packaging and trade print, with price_usd, live_price_usd, est_landed_usd, confidence, shopping flag, route, Google category, bundle and basis columns.
+
+Drive folder: "Peppermint Project Archive" → 05 data files (1-4a1g-J_41k4iRkII3T9W2DxOS6OMOOI)
+Drive id: 1T9UO-JiPE2mQ-Y3Hzm_nxpfdB8ZS6bFn
+
+To read it: mcp__Google_Drive__download_file_content with the id, base64-decode. The Drive copy uses LF line endings; content is otherwise byte-identical (verified). Logged in `claude/housekeeping/index-2026-10-05.md`.

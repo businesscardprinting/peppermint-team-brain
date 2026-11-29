@@ -1,0 +1,182 @@
+sku,title,route,qty,price_usd,est_landed_usd,x_landed,status_sent,confidence
+STD-PC-46-SILK,"Custom Soft-Touch Postcards 4x6, 16pt Silk Laminated",/postcards-flyers/postcards,250,129,47,2.74,"preview (buyable, in feed)",Med
+STD-PC-46-SILK,"Custom Soft-Touch Postcards 4x6, 16pt Silk Laminated",/postcards-flyers/postcards,500,159,57,2.79,"preview (buyable, in feed)",Med
+STD-PC-46-SILK,"Custom Soft-Touch Postcards 4x6, 16pt Silk Laminated",/postcards-flyers/postcards,1000,209,72,2.9,"preview (buyable, in feed)",Med
+STD-PC-46-SILK,"Custom Soft-Touch Postcards 4x6, 16pt Silk Laminated",/postcards-flyers/postcards,2500,379,121,3.13,"preview (buyable, in feed)",Med
+STD-PC-57-SILK,"Custom Soft-Touch Postcards 5x7, 16pt Silk Laminated",/postcards-flyers/postcards,250,179,65,2.75,"preview (buyable, in feed)",Med
+STD-PC-57-SILK,"Custom Soft-Touch Postcards 5x7, 16pt Silk Laminated",/postcards-flyers/postcards,500,209,76,2.75,"preview (buyable, in feed)",Med
+STD-PC-57-SILK,"Custom Soft-Touch Postcards 5x7, 16pt Silk Laminated",/postcards-flyers/postcards,1000,259,94,2.76,"preview (buyable, in feed)",Med
+STD-PC-57-SILK,"Custom Soft-Touch Postcards 5x7, 16pt Silk Laminated",/postcards-flyers/postcards,2500,439,159,2.76,"preview (buyable, in feed)",Med
+SIG-PC-46-FOIL,"Custom Foil Stamped Postcards 4x6, 32pt 100% Cotton",/postcards-flyers/postcards,100,295,135,2.19,staged (from card + quote),Low
+SIG-PC-46-FOIL,"Custom Foil Stamped Postcards 4x6, 32pt 100% Cotton",/postcards-flyers/postcards,250,495,207,2.39,staged (from card + quote),Low
+SIG-PC-46-FOIL,"Custom Foil Stamped Postcards 4x6, 32pt 100% Cotton",/postcards-flyers/postcards,500,795,327,2.43,staged (from card + quote),Low
+STD-FLY-LTR-100U,"Custom Flyers 8.5x11, 100lb Premium Uncoated",/postcards-flyers/flyers,500,199,81,2.46,staged (from card + quote),Med-Low
+STD-FLY-LTR-100U,"Custom Flyers 8.5x11, 100lb Premium Uncoated",/postcards-flyers/flyers,1000,269,107,2.51,staged (from card + quote),Med-Low
+STD-FLY-LTR-100U,"Custom Flyers 8.5x11, 100lb Premium Uncoated",/postcards-flyers/flyers,2500,489,194,2.52,staged (from card + quote),Med-Low
+STD-FLY-HALF-14U,"Custom Card Flyers 5.5x8.5, 14pt Uncoated",/postcards-flyers/flyers,250,139,53,2.62,staged (from card + quote),Med-Low
+STD-FLY-HALF-14U,"Custom Card Flyers 5.5x8.5, 14pt Uncoated",/postcards-flyers/flyers,500,165,62,2.66,staged (from card + quote),Med-Low
+STD-FLY-HALF-14U,"Custom Card Flyers 5.5x8.5, 14pt Uncoated",/postcards-flyers/flyers,1000,199,77,2.58,staged (from card + quote),Med-Low
+STD-FLY-HALF-14U,"Custom Card Flyers 5.5x8.5, 14pt Uncoated",/postcards-flyers/flyers,2500,339,130,2.61,staged (from card + quote),Med-Low
+STD-LH-PREM,"Custom Letterhead 8.5x11, 100lb Premium Uncoated",/letterhead,100,119,40,2.98,"preview (buyable, in feed)",Med
+STD-LH-PREM,"Custom Letterhead 8.5x11, 100lb Premium Uncoated",/letterhead,250,189,60,3.15,"preview (buyable, in feed)",Med
+STD-LH-PREM,"Custom Letterhead 8.5x11, 100lb Premium Uncoated",/letterhead,500,259,78,3.32,"preview (buyable, in feed)",Med
+STD-LH-PREM,"Custom Letterhead 8.5x11, 100lb Premium Uncoated",/letterhead,1000,359,106,3.39,"preview (buyable, in feed)",Med
+SIG-LH-LP,"Custom Letterpress Letterhead, 100% Cotton",/letterhead,100,345,135,2.56,staged (from card + quote),Low-Med
+SIG-LH-LP,"Custom Letterpress Letterhead, 100% Cotton",/letterhead,250,525,203,2.59,staged (from card + quote),Low-Med
+SIG-LH-LP,"Custom Letterpress Letterhead, 100% Cotton",/letterhead,500,795,315,2.52,staged (from card + quote),Low-Med
+SIG-LH-LP,"Custom Letterpress Letterhead, 100% Cotton",/letterhead,1000,1295,540,2.4,staged (from card + quote),Low-Med
+SIG-LH-FOIL,"Custom Foil Stamped Letterhead, 100% Cotton",/letterhead,100,395,160,2.47,staged (from card + quote),Low-Med
+SIG-LH-FOIL,"Custom Foil Stamped Letterhead, 100% Cotton",/letterhead,250,649,260,2.5,staged (from card + quote),Low-Med
+SIG-LH-FOIL,"Custom Foil Stamped Letterhead, 100% Cotton",/letterhead,500,949,385,2.46,staged (from card + quote),Low-Med
+SIG-LH-FOIL,"Custom Foil Stamped Letterhead, 100% Cotton",/letterhead,1000,1549,635,2.44,staged (from card + quote),Low-Med
+STD-ENV-10,"Custom Printed #10 Envelopes, Premium Uncoated",/envelopes,250,199,74,2.69,"preview (buyable, in feed)",Med-Low
+STD-ENV-10,"Custom Printed #10 Envelopes, Premium Uncoated",/envelopes,500,259,95,2.73,"preview (buyable, in feed)",Med-Low
+STD-ENV-10,"Custom Printed #10 Envelopes, Premium Uncoated",/envelopes,1000,359,132,2.72,"preview (buyable, in feed)",Med-Low
+STD-ENV-10,"Custom Printed #10 Envelopes, Premium Uncoated",/envelopes,2500,699,257,2.72,"preview (buyable, in feed)",Med-Low
+STD-ENV-A,"Custom Return Address Envelopes, A2 or A7",/envelopes,250,159,56,2.84,staged (from card + quote),Low
+STD-ENV-A,"Custom Return Address Envelopes, A2 or A7",/envelopes,500,199,72,2.76,staged (from card + quote),Low
+STD-ENV-A,"Custom Return Address Envelopes, A2 or A7",/envelopes,1000,279,99,2.82,staged (from card + quote),Low
+SIG-ENV-10-LP,"Custom Letterpress #10 Envelopes, 100% Cotton",/envelopes,100,345,146,2.36,staged (from card + quote),Low
+SIG-ENV-10-LP,"Custom Letterpress #10 Envelopes, 100% Cotton",/envelopes,250,549,238,2.31,staged (from card + quote),Low
+SIG-ENV-10-LP,"Custom Letterpress #10 Envelopes, 100% Cotton",/envelopes,500,895,390,2.29,staged (from card + quote),Low
+SIG-ENV-10-LP,"Custom Letterpress #10 Envelopes, 100% Cotton",/envelopes,1000,1549,695,2.23,staged (from card + quote),Low
+STD-NOTE-FLAT,"Custom Flat Note Cards with Envelopes, A2 or A7",/notecards,100,129,47,2.74,staged (from card + quote),Med-Low
+STD-NOTE-FLAT,"Custom Flat Note Cards with Envelopes, A2 or A7",/notecards,250,219,80,2.74,staged (from card + quote),Med-Low
+STD-NOTE-FLAT,"Custom Flat Note Cards with Envelopes, A2 or A7",/notecards,500,319,118,2.7,staged (from card + quote),Med-Low
+STD-NOTE-FLAT,"Custom Flat Note Cards with Envelopes, A2 or A7",/notecards,1000,499,189,2.64,staged (from card + quote),Med-Low
+SIG-NOTE-A2,"Custom Letterpress or Foil Note Cards, 32pt Cotton, with Envelopes",/notecards,100,395,167,2.37,staged (from card + quote),Low
+SIG-NOTE-A2,"Custom Letterpress or Foil Note Cards, 32pt Cotton, with Envelopes",/notecards,250,649,283,2.29,staged (from card + quote),Low
+SIG-NOTE-A2,"Custom Letterpress or Foil Note Cards, 32pt Cotton, with Envelopes",/notecards,500,1049,476,2.2,staged (from card + quote),Low
+STD-SUITE,"Custom Business Stationery Set: Cards, Letterhead, Envelopes, Note Cards",/stationery,250,549,215,2.55,staged (from card + quote),Med-Low
+STD-SUITE,"Custom Business Stationery Set: Cards, Letterhead, Envelopes, Note Cards",/stationery,500,759,292,2.6,staged (from card + quote),Med-Low
+STD-SUITE,"Custom Business Stationery Set: Cards, Letterhead, Envelopes, Note Cards",/stationery,1000,1049,404,2.6,staged (from card + quote),Med-Low
+SIG-SUITE-FULL,"Custom Letterpress Stationery Suite, 100% Cotton: Cards, Letterhead, Envelopes, Note Cards",/stationery,250,1795,753,2.38,staged (from card + quote),Low
+SIG-SUITE-FULL,"Custom Letterpress Stationery Suite, 100% Cotton: Cards, Letterhead, Envelopes, Note Cards",/stationery,500,2795,1203,2.32,staged (from card + quote),Low
+SIG-SUITE-ESSENTIAL,"Custom Letterpress Stationery Set, 100% Cotton: Cards, Letterhead, Envelopes",/stationery,250,1395,586,2.38,staged (from card + quote),Low
+STD-HOL-57,Custom Business Holiday Cards 5x7 with Envelopes,/business-holiday-cards,100,149,49,3.04,"preview (buyable, in feed)",Med-Low
+STD-HOL-57,Custom Business Holiday Cards 5x7 with Envelopes,/business-holiday-cards,250,249,82,3.04,"preview (buyable, in feed)",Med-Low
+STD-HOL-57,Custom Business Holiday Cards 5x7 with Envelopes,/business-holiday-cards,500,369,121,3.05,"preview (buyable, in feed)",Med-Low
+STD-HOL-57-RFOIL,Custom Raised Foil Business Holiday Cards 5x7 with Envelopes,/business-holiday-cards,100,219,77,2.84,staged (from card + quote),Low
+STD-HOL-57-RFOIL,Custom Raised Foil Business Holiday Cards 5x7 with Envelopes,/business-holiday-cards,250,349,125,2.79,staged (from card + quote),Low
+STD-HOL-57-RFOIL,Custom Raised Foil Business Holiday Cards 5x7 with Envelopes,/business-holiday-cards,500,529,189,2.8,staged (from card + quote),Low
+SIG-HOL-57-FOIL,"Custom Foil Stamped Holiday Cards, 32pt Cotton, with Envelopes",/holiday-cards,100,395,190,2.08,staged (from card + quote),Low
+SIG-HOL-57-FOIL,"Custom Foil Stamped Holiday Cards, 32pt Cotton, with Envelopes",/holiday-cards,250,695,330,2.11,staged (from card + quote),Low
+SIG-HOL-57-FOIL,"Custom Foil Stamped Holiday Cards, 32pt Cotton, with Envelopes",/holiday-cards,500,1149,560,2.05,staged (from card + quote),Low
+STD-FOLDER,"Custom Presentation Folders 9x12, 2 Pockets",/presentation-folders,50,369,132,2.8,staged (from card + quote),Low-Med
+STD-FOLDER,"Custom Presentation Folders 9x12, 2 Pockets",/presentation-folders,100,509,185,2.75,staged (from card + quote),Low-Med
+STD-FOLDER,"Custom Presentation Folders 9x12, 2 Pockets",/presentation-folders,250,729,265,2.75,staged (from card + quote),Low-Med
+STD-FOLDER,"Custom Presentation Folders 9x12, 2 Pockets",/presentation-folders,500,949,345,2.75,staged (from card + quote),Low-Med
+STD-RACK,Custom Rack Cards 4x9,/postcards-flyers/rack-cards,250,109,43,2.53,staged (from card + quote),Med
+STD-RACK,Custom Rack Cards 4x9,/postcards-flyers/rack-cards,500,139,50,2.78,staged (from card + quote),Med
+STD-RACK,Custom Rack Cards 4x9,/postcards-flyers/rack-cards,1000,169,61,2.77,staged (from card + quote),Med
+STD-BOOKMARK,Custom Bookmarks 2x6,/bookmarks,250,89,32,2.78,proposed (no page),Med
+STD-BOOKMARK,Custom Bookmarks 2x6,/bookmarks,500,119,37,3.22,proposed (no page),Med
+STD-BOOKMARK,Custom Bookmarks 2x6,/bookmarks,1000,159,47,3.38,proposed (no page),Med
+STD-TENT,Custom Table Tents 4x6,/table-tents,100,149,54,2.76,proposed (no page),Low-Med
+STD-TENT,Custom Table Tents 4x6,/table-tents,250,199,72,2.76,proposed (no page),Low-Med
+STD-TENT,Custom Table Tents 4x6,/table-tents,500,259,91,2.85,proposed (no page),Low-Med
+PKG-MAILER-ESS-S,"Custom Printed Mailer Boxes 6x4x3 in, Kraft or White, Full Colour",/boxes/mailer-boxes,50,195,138,1.41,not added,"medium-low (cost = est. trade, no RFQ yet)"
+PKG-MAILER-ESS-S,"Custom Printed Mailer Boxes 6x4x3 in, Kraft or White, Full Colour",/boxes/mailer-boxes,100,295,190,1.55,not added,"medium-low (cost = est. trade, no RFQ yet)"
+PKG-MAILER-ESS-S,"Custom Printed Mailer Boxes 6x4x3 in, Kraft or White, Full Colour",/boxes/mailer-boxes,250,575,341,1.69,not added,"medium-low (cost = est. trade, no RFQ yet)"
+PKG-MAILER-ESS-S,"Custom Printed Mailer Boxes 6x4x3 in, Kraft or White, Full Colour",/boxes/mailer-boxes,500,965,562,1.72,not added,"medium-low (cost = est. trade, no RFQ yet)"
+PKG-MAILER-ESS-S,"Custom Printed Mailer Boxes 6x4x3 in, Kraft or White, Full Colour",/boxes/mailer-boxes,1000,1615,950,1.7,not added,"medium-low (cost = est. trade, no RFQ yet)"
+PKG-MAILER-ESS-M,"Custom Printed Mailer Boxes 8x6x3 in, Kraft or White, Full Colour",/boxes/mailer-boxes,50,255,180,1.42,not added,"medium-low (cost = est. trade, no RFQ yet)"
+PKG-MAILER-ESS-M,"Custom Printed Mailer Boxes 8x6x3 in, Kraft or White, Full Colour",/boxes/mailer-boxes,100,395,250,1.58,not added,"medium-low (cost = est. trade, no RFQ yet)"
+PKG-MAILER-ESS-M,"Custom Printed Mailer Boxes 8x6x3 in, Kraft or White, Full Colour",/boxes/mailer-boxes,250,785,462,1.7,not added,"medium-low (cost = est. trade, no RFQ yet)"
+PKG-MAILER-ESS-M,"Custom Printed Mailer Boxes 8x6x3 in, Kraft or White, Full Colour",/boxes/mailer-boxes,500,1325,775,1.71,not added,"medium-low (cost = est. trade, no RFQ yet)"
+PKG-MAILER-ESS-M,"Custom Printed Mailer Boxes 8x6x3 in, Kraft or White, Full Colour",/boxes/mailer-boxes,1000,2205,1299,1.7,not added,"medium-low (cost = est. trade, no RFQ yet)"
+PKG-MAILER-ESS-L,"Custom Printed Mailer Boxes 10x8x4 in, Kraft or White, Full Colour",/boxes/mailer-boxes,50,305,215,1.42,not added,"medium-low (cost = est. trade, no RFQ yet)"
+PKG-MAILER-ESS-L,"Custom Printed Mailer Boxes 10x8x4 in, Kraft or White, Full Colour",/boxes/mailer-boxes,100,515,325,1.58,not added,"medium-low (cost = est. trade, no RFQ yet)"
+PKG-MAILER-ESS-L,"Custom Printed Mailer Boxes 10x8x4 in, Kraft or White, Full Colour",/boxes/mailer-boxes,250,1035,609,1.7,not added,"medium-low (cost = est. trade, no RFQ yet)"
+PKG-MAILER-ESS-L,"Custom Printed Mailer Boxes 10x8x4 in, Kraft or White, Full Colour",/boxes/mailer-boxes,500,1695,988,1.72,not added,"medium-low (cost = est. trade, no RFQ yet)"
+PKG-MAILER-ESS-L,"Custom Printed Mailer Boxes 10x8x4 in, Kraft or White, Full Colour",/boxes/mailer-boxes,1000,2765,1630,1.7,not added,"medium-low (cost = est. trade, no RFQ yet)"
+PKG-MAILER-ESS-XL,"Custom Printed Mailer Boxes 12x10x4 in, Kraft or White, Full Colour",/boxes/mailer-boxes,50,375,264,1.42,not added,"medium-low (cost = est. trade, no RFQ yet)"
+PKG-MAILER-ESS-XL,"Custom Printed Mailer Boxes 12x10x4 in, Kraft or White, Full Colour",/boxes/mailer-boxes,100,625,395,1.58,not added,"medium-low (cost = est. trade, no RFQ yet)"
+PKG-MAILER-ESS-XL,"Custom Printed Mailer Boxes 12x10x4 in, Kraft or White, Full Colour",/boxes/mailer-boxes,250,1265,745,1.7,not added,"medium-low (cost = est. trade, no RFQ yet)"
+PKG-MAILER-ESS-XL,"Custom Printed Mailer Boxes 12x10x4 in, Kraft or White, Full Colour",/boxes/mailer-boxes,500,2085,1215,1.72,not added,"medium-low (cost = est. trade, no RFQ yet)"
+PKG-MAILER-ESS-XL,"Custom Printed Mailer Boxes 12x10x4 in, Kraft or White, Full Colour",/boxes/mailer-boxes,1000,3475,2045,1.7,not added,"medium-low (cost = est. trade, no RFQ yet)"
+PKG-MAILER-SIG-S,"Custom Foil Stamped Mailer Boxes 6x4x3 in, Kraft, White or Black",/boxes/mailer-boxes,100,825,375,2.2,staged (from card + quote),low (needs domestic foil finisher)
+PKG-MAILER-SIG-S,"Custom Foil Stamped Mailer Boxes 6x4x3 in, Kraft, White or Black",/boxes/mailer-boxes,250,1105,528,2.09,staged (from card + quote),low (needs domestic foil finisher)
+PKG-MAILER-SIG-S,"Custom Foil Stamped Mailer Boxes 6x4x3 in, Kraft, White or Black",/boxes/mailer-boxes,500,1495,750,1.99,staged (from card + quote),low (needs domestic foil finisher)
+PKG-MAILER-SIG-S,"Custom Foil Stamped Mailer Boxes 6x4x3 in, Kraft, White or Black",/boxes/mailer-boxes,1000,2235,1180,1.89,staged (from card + quote),low (needs domestic foil finisher)
+PKG-MAILER-SIG-M,"Custom Foil Stamped Mailer Boxes 8x6x3 in, Kraft, White or Black",/boxes/mailer-boxes,100,915,420,2.18,staged (from card + quote),low (needs domestic foil finisher)
+PKG-MAILER-SIG-M,"Custom Foil Stamped Mailer Boxes 8x6x3 in, Kraft, White or Black",/boxes/mailer-boxes,250,1305,625,2.09,staged (from card + quote),low (needs domestic foil finisher)
+PKG-MAILER-SIG-M,"Custom Foil Stamped Mailer Boxes 8x6x3 in, Kraft, White or Black",/boxes/mailer-boxes,500,1845,925,1.99,staged (from card + quote),low (needs domestic foil finisher)
+PKG-MAILER-SIG-M,"Custom Foil Stamped Mailer Boxes 8x6x3 in, Kraft, White or Black",/boxes/mailer-boxes,1000,2805,1479,1.9,staged (from card + quote),low (needs domestic foil finisher)
+PKG-MAILER-SIG-L,"Custom Foil Stamped Mailer Boxes 10x8x4 in, Kraft, White or Black",/boxes/mailer-boxes,100,1055,480,2.2,staged (from card + quote),low (needs domestic foil finisher)
+PKG-MAILER-SIG-L,"Custom Foil Stamped Mailer Boxes 10x8x4 in, Kraft, White or Black",/boxes/mailer-boxes,250,1565,747,2.1,staged (from card + quote),low (needs domestic foil finisher)
+PKG-MAILER-SIG-L,"Custom Foil Stamped Mailer Boxes 10x8x4 in, Kraft, White or Black",/boxes/mailer-boxes,500,2195,1100,2.0,staged (from card + quote),low (needs domestic foil finisher)
+PKG-MAILER-SIG-L,"Custom Foil Stamped Mailer Boxes 10x8x4 in, Kraft, White or Black",/boxes/mailer-boxes,1000,3335,1760,1.89,staged (from card + quote),low (needs domestic foil finisher)
+PKG-MAILER-SIG-XL,"Custom Foil Stamped Mailer Boxes 12x10x4 in, Kraft, White or Black",/boxes/mailer-boxes,100,1155,529,2.18,staged (from card + quote),low (needs domestic foil finisher)
+PKG-MAILER-SIG-XL,"Custom Foil Stamped Mailer Boxes 12x10x4 in, Kraft, White or Black",/boxes/mailer-boxes,250,1775,848,2.09,staged (from card + quote),low (needs domestic foil finisher)
+PKG-MAILER-SIG-XL,"Custom Foil Stamped Mailer Boxes 12x10x4 in, Kraft, White or Black",/boxes/mailer-boxes,500,2545,1275,2.0,staged (from card + quote),low (needs domestic foil finisher)
+PKG-MAILER-SIG-XL,"Custom Foil Stamped Mailer Boxes 12x10x4 in, Kraft, White or Black",/boxes/mailer-boxes,1000,3995,2105,1.9,staged (from card + quote),low (needs domestic foil finisher)
+PKG-TUCK-FOIL-S,"Custom Foil Stamped Product Boxes 2x2x5 in, Reverse Tuck, Full Colour",/boxes/product-boxes,100,525,219,2.4,"preview (buyable, in feed)",medium (flat & light; cost est. from Hank folder actuals)
+PKG-TUCK-FOIL-S,"Custom Foil Stamped Product Boxes 2x2x5 in, Reverse Tuck, Full Colour",/boxes/product-boxes,250,725,317,2.28,"preview (buyable, in feed)",medium (flat & light; cost est. from Hank folder actuals)
+PKG-TUCK-FOIL-S,"Custom Foil Stamped Product Boxes 2x2x5 in, Reverse Tuck, Full Colour",/boxes/product-boxes,500,955,459,2.08,"preview (buyable, in feed)",medium (flat & light; cost est. from Hank folder actuals)
+PKG-TUCK-FOIL-S,"Custom Foil Stamped Product Boxes 2x2x5 in, Reverse Tuck, Full Colour",/boxes/product-boxes,1000,1375,728,1.89,"preview (buyable, in feed)",medium (flat & light; cost est. from Hank folder actuals)
+PKG-TUCK-FOIL-M,"Custom Foil Stamped Product Boxes 3x3x4 in, Reverse Tuck, Full Colour",/boxes/product-boxes,100,675,282,2.4,"preview (buyable, in feed)",medium (flat & light; cost est. from Hank folder actuals)
+PKG-TUCK-FOIL-M,"Custom Foil Stamped Product Boxes 3x3x4 in, Reverse Tuck, Full Colour",/boxes/product-boxes,250,955,418,2.28,"preview (buyable, in feed)",medium (flat & light; cost est. from Hank folder actuals)
+PKG-TUCK-FOIL-M,"Custom Foil Stamped Product Boxes 3x3x4 in, Reverse Tuck, Full Colour",/boxes/product-boxes,500,1295,619,2.09,"preview (buyable, in feed)",medium (flat & light; cost est. from Hank folder actuals)
+PKG-TUCK-FOIL-M,"Custom Foil Stamped Product Boxes 3x3x4 in, Reverse Tuck, Full Colour",/boxes/product-boxes,1000,1915,1013,1.89,"preview (buyable, in feed)",medium (flat & light; cost est. from Hank folder actuals)
+PKG-TUCK-FOIL-L,"Custom Foil Stamped Product Boxes 4x2.5x7 in, Reverse Tuck, Full Colour",/boxes/product-boxes,100,815,343,2.37,"preview (buyable, in feed)",medium (flat & light; cost est. from Hank folder actuals)
+PKG-TUCK-FOIL-L,"Custom Foil Stamped Product Boxes 4x2.5x7 in, Reverse Tuck, Full Colour",/boxes/product-boxes,250,1175,511,2.3,"preview (buyable, in feed)",medium (flat & light; cost est. from Hank folder actuals)
+PKG-TUCK-FOIL-L,"Custom Foil Stamped Product Boxes 4x2.5x7 in, Reverse Tuck, Full Colour",/boxes/product-boxes,500,1585,758,2.09,"preview (buyable, in feed)",medium (flat & light; cost est. from Hank folder actuals)
+PKG-TUCK-FOIL-L,"Custom Foil Stamped Product Boxes 4x2.5x7 in, Reverse Tuck, Full Colour",/boxes/product-boxes,1000,2355,1241,1.9,"preview (buyable, in feed)",medium (flat & light; cost est. from Hank folder actuals)
+PKG-RIGID-MAG-75,"Custom Foil Stamped Magnetic Gift Boxes 7x5x2 in, Collapsible Rigid",/boxes/magnetic-boxes,100,1805,756,2.39,staged (from card + quote),low
+PKG-RIGID-MAG-75,"Custom Foil Stamped Magnetic Gift Boxes 7x5x2 in, Collapsible Rigid",/boxes/magnetic-boxes,250,3075,1339,2.3,staged (from card + quote),low
+PKG-RIGID-MAG-75,"Custom Foil Stamped Magnetic Gift Boxes 7x5x2 in, Collapsible Rigid",/boxes/magnetic-boxes,500,4875,2216,2.2,staged (from card + quote),low
+PKG-RIGID-MAG-108,"Custom Foil Stamped Magnetic Gift Boxes 10x8x3 in, Collapsible Rigid",/boxes/magnetic-boxes,100,2815,1174,2.4,staged (from card + quote),low
+PKG-RIGID-MAG-108,"Custom Foil Stamped Magnetic Gift Boxes 10x8x3 in, Collapsible Rigid",/boxes/magnetic-boxes,250,5095,2216,2.3,staged (from card + quote),low
+PKG-RIGID-MAG-108,"Custom Foil Stamped Magnetic Gift Boxes 10x8x3 in, Collapsible Rigid",/boxes/magnetic-boxes,500,8435,3837,2.2,staged (from card + quote),low
+PKG-STICKER-DIECUT-3,"Custom Die Cut Vinyl Stickers 3 in, Matte",/stickers,250,129,62,2.08,not added,medium
+PKG-STICKER-DIECUT-3,"Custom Die Cut Vinyl Stickers 3 in, Matte",/stickers,500,169,75,2.25,not added,medium
+PKG-STICKER-DIECUT-3,"Custom Die Cut Vinyl Stickers 3 in, Matte",/stickers,1000,249,99,2.52,not added,medium
+PKG-STICKER-DIECUT-3,"Custom Die Cut Vinyl Stickers 3 in, Matte",/stickers,2500,449,167,2.69,not added,medium
+PKG-LABEL-ROLL-2X3,"Custom Roll Labels 2x3 in, White BOPP, Full Colour",/labels,250,149,72,2.07,not added,medium
+PKG-LABEL-ROLL-2X3,"Custom Roll Labels 2x3 in, White BOPP, Full Colour",/labels,500,179,82,2.18,not added,medium
+PKG-LABEL-ROLL-2X3,"Custom Roll Labels 2x3 in, White BOPP, Full Colour",/labels,1000,229,99,2.31,not added,medium
+PKG-LABEL-ROLL-2X3,"Custom Roll Labels 2x3 in, White BOPP, Full Colour",/labels,2500,399,158,2.53,not added,medium
+PKG-SEAL-FOIL,"Custom Foil Seal Stickers, 2 inch",/foil-seals,250,195,92,2.12,"preview (buyable, in feed)",medium
+PKG-SEAL-FOIL,"Custom Foil Seal Stickers, 2 inch",/foil-seals,500,265,104,2.54,"preview (buyable, in feed)",medium
+PKG-SEAL-FOIL,"Custom Foil Seal Stickers, 2 inch",/foil-seals,1000,345,123,2.8,"preview (buyable, in feed)",medium
+PKG-SEAL-FOIL,"Custom Foil Seal Stickers, 2 inch",/foil-seals,2500,645,219,2.94,"preview (buyable, in feed)",medium
+PKG-STICKER-FOIL-3,"Custom Foil Stickers 3 in, Die Cut, Foil plus Full Colour",/stickers/foil-stickers,250,225,111,2.03,"preview (buyable, in feed)",medium
+PKG-STICKER-FOIL-3,"Custom Foil Stickers 3 in, Die Cut, Foil plus Full Colour",/stickers/foil-stickers,500,295,130,2.28,"preview (buyable, in feed)",medium
+PKG-STICKER-FOIL-3,"Custom Foil Stickers 3 in, Die Cut, Foil plus Full Colour",/stickers/foil-stickers,1000,395,170,2.32,"preview (buyable, in feed)",medium
+PKG-STICKER-FOIL-3,"Custom Foil Stickers 3 in, Die Cut, Foil plus Full Colour",/stickers/foil-stickers,2500,745,318,2.34,"preview (buyable, in feed)",medium
+PKG-LABEL-FOIL-ROLL,"Custom Foil Product Labels on Rolls, 2x3 in",/labels/foil-labels,250,245,117,2.09,staged (from card + quote),medium-low (confirm roll converting/unwind)
+PKG-LABEL-FOIL-ROLL,"Custom Foil Product Labels on Rolls, 2x3 in",/labels/foil-labels,500,325,136,2.39,staged (from card + quote),medium-low (confirm roll converting/unwind)
+PKG-LABEL-FOIL-ROLL,"Custom Foil Product Labels on Rolls, 2x3 in",/labels/foil-labels,1000,445,170,2.62,staged (from card + quote),medium-low (confirm roll converting/unwind)
+PKG-LABEL-FOIL-ROLL,"Custom Foil Product Labels on Rolls, 2x3 in",/labels/foil-labels,2500,795,310,2.57,staged (from card + quote),medium-low (confirm roll converting/unwind)
+PKG-TISSUE-1C,"Custom Printed Tissue Paper 20x30 in, 1 Colour",/tissue-paper,500,219,160,1.37,not added,low (freight > goods)
+PKG-TISSUE-1C,"Custom Printed Tissue Paper 20x30 in, 1 Colour",/tissue-paper,1000,295,225,1.31,not added,low (freight > goods)
+PKG-TISSUE-1C,"Custom Printed Tissue Paper 20x30 in, 1 Colour",/tissue-paper,2500,545,437,1.25,not added,low (freight > goods)
+PKG-TAPE-1C,"Custom Printed Kraft Packing Tape, 1 Colour, 36 Rolls",/packaging,36,695,449,1.55,not added,low (no vendor)
+PKG-TAPE-1C,"Custom Printed Kraft Packing Tape, 1 Colour, 36 Rolls",/packaging,72,1095,690,1.59,not added,low (no vendor)
+PKG-TAPE-1C,"Custom Printed Kraft Packing Tape, 1 Colour, 36 Rolls",/packaging,144,1895,1136,1.67,not added,low (no vendor)
+PKG-TAG-SIGNATURE,"Custom Hot Foil Hang Tags, 32pt Cotton, Drilled and Strung",/hang-tags,100,249,103,2.42,"preview (buyable, in feed)",high (Hank actuals)
+PKG-TAG-SIGNATURE,"Custom Hot Foil Hang Tags, 32pt Cotton, Drilled and Strung",/hang-tags,250,395,150,2.64,"preview (buyable, in feed)",high (Hank actuals)
+PKG-TAG-SIGNATURE,"Custom Hot Foil Hang Tags, 32pt Cotton, Drilled and Strung",/hang-tags,500,525,231,2.27,"preview (buyable, in feed)",high (Hank actuals)
+PKG-TAG-SIGNATURE,"Custom Hot Foil Hang Tags, 32pt Cotton, Drilled and Strung",/hang-tags,1000,849,412,2.06,"preview (buyable, in feed)",high (Hank actuals)
+PKG-TAG-ATELIER,"Custom Duplex Hang Tags with Foil and Deboss, 48pt",/hang-tags,250,675,220,3.07,"preview (buyable, in feed)",high (Hank actuals)
+PKG-TAG-ATELIER,"Custom Duplex Hang Tags with Foil and Deboss, 48pt",/hang-tags,500,925,293,3.15,"preview (buyable, in feed)",high (Hank actuals)
+PKG-TAG-ATELIER,"Custom Duplex Hang Tags with Foil and Deboss, 48pt",/hang-tags,1000,1395,488,2.86,"preview (buyable, in feed)",high (Hank actuals)
+PKG-INSERT-FOIL,"Custom Foil Thank You Insert Cards, 3.5x5 Cotton",/packaging-inserts,100,259,130,2.0,"preview (buyable, in feed)","high (Hank actuals, scaled by area)"
+PKG-INSERT-FOIL,"Custom Foil Thank You Insert Cards, 3.5x5 Cotton",/packaging-inserts,250,445,221,2.01,"preview (buyable, in feed)","high (Hank actuals, scaled by area)"
+PKG-INSERT-FOIL,"Custom Foil Thank You Insert Cards, 3.5x5 Cotton",/packaging-inserts,500,695,384,1.81,"preview (buyable, in feed)","high (Hank actuals, scaled by area)"
+PKG-INSERT-FOIL,"Custom Foil Thank You Insert Cards, 3.5x5 Cotton",/packaging-inserts,1000,1145,675,1.7,"preview (buyable, in feed)","high (Hank actuals, scaled by area)"
+PKG-BAND-FOIL,Custom Foil Belly Bands and Sleeves,/belly-bands-sleeves,100,295,119,2.49,"preview (buyable, in feed)","high (Hank actuals, scaled)"
+PKG-BAND-FOIL,Custom Foil Belly Bands and Sleeves,/belly-bands-sleeves,250,495,198,2.51,"preview (buyable, in feed)","high (Hank actuals, scaled)"
+PKG-BAND-FOIL,Custom Foil Belly Bands and Sleeves,/belly-bands-sleeves,500,695,327,2.12,"preview (buyable, in feed)","high (Hank actuals, scaled)"
+PKG-BAND-FOIL,Custom Foil Belly Bands and Sleeves,/belly-bands-sleeves,1000,1095,586,1.87,"preview (buyable, in feed)","high (Hank actuals, scaled)"
+PKG-BAG-EURO-S,"Custom Foil Stamped Paper Shopping Bags 8x4x10 in, Rope Handles, Matte Laminated",/shopping-bags,100,555,296,1.88,staged (from card + quote),medium-low (blank stock + domestic foil imprint; RFQ needed)
+PKG-BAG-EURO-S,"Custom Foil Stamped Paper Shopping Bags 8x4x10 in, Rope Handles, Matte Laminated",/shopping-bags,250,1045,549,1.9,staged (from card + quote),medium-low (blank stock + domestic foil imprint; RFQ needed)
+PKG-BAG-EURO-S,"Custom Foil Stamped Paper Shopping Bags 8x4x10 in, Rope Handles, Matte Laminated",/shopping-bags,500,1745,929,1.88,staged (from card + quote),medium-low (blank stock + domestic foil imprint; RFQ needed)
+PKG-BAG-EURO-S,"Custom Foil Stamped Paper Shopping Bags 8x4x10 in, Rope Handles, Matte Laminated",/shopping-bags,1000,2835,1595,1.78,staged (from card + quote),medium-low (blank stock + domestic foil imprint; RFQ needed)
+PKG-BAG-EURO-M,"Custom Foil Stamped Paper Shopping Bags 10x5x13 in, Rope Handles, Matte Laminated",/shopping-bags,100,645,340,1.9,staged (from card + quote),medium-low (blank stock + domestic foil imprint; RFQ needed)
+PKG-BAG-EURO-M,"Custom Foil Stamped Paper Shopping Bags 10x5x13 in, Rope Handles, Matte Laminated",/shopping-bags,250,1195,622,1.92,staged (from card + quote),medium-low (blank stock + domestic foil imprint; RFQ needed)
+PKG-BAG-EURO-M,"Custom Foil Stamped Paper Shopping Bags 10x5x13 in, Rope Handles, Matte Laminated",/shopping-bags,500,1985,1060,1.87,staged (from card + quote),medium-low (blank stock + domestic foil imprint; RFQ needed)
+PKG-BAG-EURO-M,"Custom Foil Stamped Paper Shopping Bags 10x5x13 in, Rope Handles, Matte Laminated",/shopping-bags,1000,3315,1864,1.78,staged (from card + quote),medium-low (blank stock + domestic foil imprint; RFQ needed)
+PKG-KIT-UNBOXING-250,"Custom Foil Unboxing Kit for 250 Orders: Hang Tags, Seals, Insert Cards and Tissue",/packaging/brand-kit,250,1195,542,2.2,staged (from card + quote),medium-high
+PKG-KIT-SHIP-100,"Custom Foil Shipping Kit for 100 Orders: Foil Mailer Boxes, Seals and Insert Cards",/packaging/brand-kit,100,1195,612,1.95,staged (from card + quote),low (mailer lane)

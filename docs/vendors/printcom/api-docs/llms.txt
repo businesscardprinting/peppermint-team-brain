@@ -1,0 +1,84 @@
+# Print.com Documentation
+
+> Documentation for Print.com
+
+## API Reference: Getting Started
+- [Introduction](https://developer.print.com/reference/introduction.md): Getting started with the Print.com API
+- [Accounts & Authentication](https://developer.print.com/reference/accounts-authentication.md): Getting access to Print.com
+- [Environments](https://developer.print.com/reference/environments.md): Some useful tips to work with the api
+- [Languages and Localization](https://developer.print.com/reference/localization.md): Working with mulitple languages
+- [Recommendations](https://developer.print.com/reference/best-practices.md): Recommendations when working with our API
+
+## API Reference: Print.com API
+- [Orders](https://developer.print.com/reference/orders.md)
+  - [Place Order](https://developer.print.com/reference/placeorder.md): Will place an order
+  - [Get Orders](https://developer.print.com/reference/getorders.md): Get paginated orders
+  - [Get order by ordernumber](https://developer.print.com/reference/getorder.md): Retrieves the order by the ordernumber
+  - [Update an order](https://developer.print.com/reference/updateorder.md): Will update the order
+- [Products](https://developer.print.com/reference/products.md): How to configure products
+  - [List of products](https://developer.print.com/reference/getproducts.md): List of product descriptions
+  - [Retrieve a product by SKU](https://developer.print.com/reference/getproduct.md): Get specifics of a single Print.com product
+  - [Calculate the product price](https://developer.print.com/reference/getprice.md): Will calculate the price of a product using sku and options
+  - [Get accessories for a product](https://developer.print.com/reference/getproductaccessories.md): List of accessories for a product
+  - [Get product workfiles](https://developer.print.com/reference/getproductworkfiles.md): Get workfiles and overlays for a product
+- Changes
+  - [Get a list of all changes done to our dataset](https://developer.print.com/reference/getchangelog.md): List of data changes
+- ShippingPossibilities
+  - [/shipping/shipping-possibilities](https://developer.print.com/reference/retrieveshippingpossibilities.md): Returns shipping possibilities grouped by delivery date for specified product and delivery address.
+- CombinedShipment
+  - [/shipping/combined-shipment](https://developer.print.com/reference/calculatecombinedshipmentdiscount.md): Calculates combined shipment discount.
+- ShippableCountries
+  - [/shipping/shippable-countries](https://developer.print.com/reference/retrieveshippablecountries.md): Returns countries available for shipping to.
+- Authentication
+  - [Login](https://developer.print.com/reference/login.md): Login to retrieve an bearer token
+- SupplierServices
+  - [/suppliers/{id}](https://developer.print.com/reference/retrievesupplierservicesbyids.md): Returns supplier services available for a supplier.
+- Invoices
+  - [List invoices](https://developer.print.com/reference/getinvoices.md): Returns invoices for the authenticated customer, newest first.  Omit `query` to page through invoices. `limit` defaults to 20. When `hasMore` is true, request the next page with `lastInvoiceDate`…
+  - [List invoices by payment status](https://developer.print.com/reference/getinvoicesbystatus.md): Returns every invoice for the authenticated customer with the given payment status. This response is not paginated.
+  - [Download an invoice PDF](https://developer.print.com/reference/getinvoicedocument.md): Returns the PDF of an invoice owned by the authenticated customer. The PDF is base64-encoded.
+  - [Change an invoice billing address](https://developer.print.com/reference/changeinvoicebillingaddress.md): Queues a billing-address change for an invoice owned by the authenticated customer. A successful response means the change was accepted, not that the new invoice exists yet.  While the change runs,…
+- [Active carriers](https://developer.print.com/reference/active-carriers.md)
+- [Order status](https://developer.print.com/reference/order-status.md): Various states of ordering
+- [Reducing costs](https://developer.print.com/reference/reduce-shipping.md): How to reduce the cost of shipping
+
+## API Reference: Print.com Platform API
+- product
+  - [Get product by SKU](https://developer.print.com/reference/get-product-by-sku.md): Retrieves a single product by its SKU.
+  - [Batch calculate prices](https://developer.print.com/reference/batch-calculate-prices.md): Calculate prices for multiple product configurations.
+  - [Batch calculate prices per country](https://developer.print.com/reference/batch-calculate-prices-per-country.md): Calculate prices for multiple product configurations, returning one calculated price for each available supplier production country.  Unlike `/products/batch/prices`, which returns a single selected…
+  - [Batch get product specifications](https://developer.print.com/reference/batch-get-product-specifications.md): Send an array of product specification queries.
+  - [Batch calculate carbon emissions](https://developer.print.com/reference/batch-calculate-carbon-emissions.md): Calculate CO2 emissions in grams for multiple product configurations.
+- pdf
+  - [Create a PDF](https://developer.print.com/reference/pdf-create-1.md): This endpoint creates a PDF according to the provided instructions in the request body.
+  - [Modify PDF](https://developer.print.com/reference/pdf-modify-1.md): Modify the PDF using action processors (currently PitStop only).  The request should contain either JSON with a location to find the PDF document and action file, or a multipart upload containing…
+  - [Get Modify PDF request result](https://developer.print.com/reference/pdf-modify-get-1.md): Returns the result of the modify request processing
+  - [Preflight PDF and apply fixes](https://developer.print.com/reference/pdf-preflight-1.md): The preflight endpoint checks the PDF for printing issues using the provided information/template. Solutions for found issues are applied when possible. The (modified) PDF is made available to check…
+  - [Get PDF Preflight result](https://developer.print.com/reference/pdf-preflight-get-1.md): Retrieve the result of the preflight with the applied fixes and detected errors/warning.
+  - [Generate PDF preview](https://developer.print.com/reference/pdf-preview-1.md): Generates a preview (bitmap) of PDFs that are available on the platform.  The preview will fit the provided dimensions (height and/or width) while keeping the aspect ratio of the PDF.
+  - [Generate PDF download URL](https://developer.print.com/reference/pdf-links-1.md): Generates a download URL of PDF that is available on the platform.
+  - [Combine multiple PDF files into a single document.](https://developer.print.com/reference/pdf-merge-1.md): This endpoint merges multiple PDF files that are provided in specific order into a single PDF document.
+- printjob
+  - [Generate a printjob template](https://developer.print.com/reference/generate-template.md): Generates a production template from a product configuration.
+
+## API Reference: ERP Support
+- [Print.com - ERP Support](https://developer.print.com/reference/printcom-erp-support.md): This guide is designed to help you seamlessly integrate Print.com into any SaaS solution. With our streamlined approach, you can easily incorporate Print.com without needing to implement the entire…
+
+## API Reference: Print.com Partners API
+- [Getting Started](https://developer.print.com/reference/getting-started.md)
+- Authentication
+  - [Login to eagerapi.print.com](https://developer.print.com/reference/login-1.md): Deprecated. Legacy Basic Auth endpoint for internal switch scripts only. Use `Authorization: Bearer <JWT>` or `Authorization: PrintApiKey <key>` for API access.
+  - [Get authenticated user profile](https://developer.print.com/reference/getuserprofile.md): Returns the current authenticated user's ID and associated supplier organizations. Requires a valid supplier org scope in the token.
+  - [List API keys](https://developer.print.com/reference/listapikeys.md): Returns all API keys for the authenticated user.
+  - [Create API key](https://developer.print.com/reference/createapikey.md): Creates a new API key for the authenticated user.
+  - [Delete API key](https://developer.print.com/reference/deleteapikey.md): Deletes the specified API key.
+- Orders
+  - [List All Order Items by Status](https://developer.print.com/reference/listorderitems-1.md): Use statuses query parameter to filter by order item status, and pagesize to limit number of items returned
+  - [Fetch a Single Order Item](https://developer.print.com/reference/getorderitem-1.md)
+  - [Accept or Reject an Order Item](https://developer.print.com/reference/updateorderitemstatus-1.md)
+  - [Post Service Levels](https://developer.print.com/reference/postservicelevels-1.md): Retrieve a list of available service levels based on order item and shipment.
+  - [Notify a delayed pickup date for one or more order items](https://developer.print.com/reference/createdelaynotifications.md): Allowed only when the order item status is one of SENTTOSUPPLIER, ACCEPTEDBYSUPPLIER, PREPAREDFORPRINT, PRINTED, CUT, FINISHED, PACKED. newPickupDate must be after the current pickup date of that…
+- Shipping
+  - [Post shipment](https://developer.print.com/reference/postshipment-1.md): This endpoint will create and return a shipment for the given order item number.
+  - [Get label](https://developer.print.com/reference/getlabel-1.md): Generates and returns a shipping label as a Base64-encoded image for the specified track title
+  - [Delete shipment](https://developer.print.com/reference/deleteshipment-1.md)

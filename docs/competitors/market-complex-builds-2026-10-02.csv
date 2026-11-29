@@ -1,0 +1,8 @@
+# STUB — this data file was moved to Google Drive (housekeeper, 2026-10-05)
+
+Original: `claude/competitors/market-complex-builds-2026-10-02.csv` (34,857 bytes, CRLF line endings). 91 lines: Oct 2 comps for boutique multi-process builds (multi-foil, edge+foil, letterpress, design fees, notecards).
+
+Drive folder: "Peppermint Project Archive" → 05 data files (1-4a1g-J_41k4iRkII3T9W2DxOS6OMOOI)
+Drive id(s): 12qJ__IuabfygX-ABw2hZ6LJZazVlWHZh
+
+To read it: mcp__Google_Drive__download_file_content with each id, base64-decode, concatenate in order. The Drive copy uses LF line endings; content is otherwise byte-identical (verified). Logged in `claude/housekeeping/index-2026-10-05.md`.

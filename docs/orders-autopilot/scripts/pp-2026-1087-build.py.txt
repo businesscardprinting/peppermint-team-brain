@@ -1,0 +1,317 @@
+# PP-2026-1087 build (run 359 fork P1). Sources: quote-attachments c3fa2c9e-.../5-5.png (lockup, 3169 px) traced with potracer (pip). Fonts: Google Fonts EB Garamond variable -> instanced wght 600 (fontTools); Inter (system). logo_dark.svg = claude/brand/peppermint-logo-dark.svg.
+# ===== trace.py =====
+import numpy as np, potrace, json
+from PIL import Image
+im=np.asarray(Image.open('in/bird.png').convert('RGB')).astype(np.int16)
+R,G,Bc=im[...,0],im[...,1],im[...,2]
+rust=(R-G>45)&(R-Bc>45)
+gray=(np.abs(R-G)<25)&(np.abs(G-Bc)<25)&(R<170)
+# antialias: use luminance threshold within each region via proximity
+lum=(0.3*R+0.59*G+0.11*Bc)
+ink=lum<200
+from scipy import ndimage as ndi
+rust_d=ndi.binary_dilation(rust,iterations=3); gray_d=ndi.binary_dilation(gray,iterations=3)
+bird=ink&rust_d&~gray; word=ink&gray_d&~rust
+print('bird px',bird.sum(),'word px',word.sum())
+ys,xs=np.where(bird); print('bird bbox',xs.min(),ys.min(),xs.max(),ys.max())
+ys,xs=np.where(word); print('word bbox',xs.min(),ys.min(),xs.max(),ys.max())
+def tr(mask,name):
+    bm=potrace.Bitmap(~mask)
+    pl=bm.trace(turdsize=8, turnpolicy=potrace.POTRACE_TURNPOLICY_MINORITY, alphamax=1.0, opticurve=True, opttolerance=0.2)
+    parts=[]
+    for c in pl:
+        s=c.start_point; d=[f'M{s.x:.2f},{s.y:.2f}']
+        for seg in c.segments:
+            if seg.is_corner: d.append(f'L{seg.c.x:.2f},{seg.c.y:.2f}L{seg.end_point.x:.2f},{seg.end_point.y:.2f}')
+            else: d.append(f'C{seg.c1.x:.2f},{seg.c1.y:.2f} {seg.c2.x:.2f},{seg.c2.y:.2f} {seg.end_point.x:.2f},{seg.end_point.y:.2f}')
+        d.append('Z'); parts.append(''.join(d))
+    open(f'build/{name}.d','w').write(' '.join(parts)); print(name, len(parts),'subpaths')
+tr(bird,'bird'); tr(word,'word')
+np.save('build/bird_mask.npy',bird); np.save('build/word_mask.npy',word)
+# ===== plates.py =====
+"""PP-2026-1087 Eric Hauser @ Symera Partners: plates v01 + masters (run 359 fork P1).
+Build paid: 32pt white uncoated, 3.5x2 in. FRONT: bird copper foil HF-CH-115-1 + registered emboss; SYMERA charcoal PMS 425 U.
+BACK (layout from render 1 he picked + his lines; Closer's colour call): Eric Hauser / London|Los Angeles(LA) / Symera Partners, LLC. + small bird in copper foil; rest charcoal.
+Bird + wordmark: potrace of his 3169 px lockup (IoU 0.994 / 0.991). Type outlined (fontTools)."""
+import re, numpy as np, cairosvg, pymupdf
+from fontTools.ttLib import TTFont
+from fontTools.pens.svgPathPen import SVGPathPen
+from fontTools.pens.transformPen import TransformPen
+ON='PP-2026-1087'; B=4.5; TW,TH=252.0,144.0; PW,PH=TW+2*B,TH+2*B
+FONTS={'serif':'fonts/EBG-SemiBold.ttf','sans':'/usr/share/fonts/opentype/inter/Inter-Regular.otf','sansm':'/usr/share/fonts/opentype/inter/Inter-Medium.otf'}
+_f={}
+def font(k):
+    if k not in _f: _f[k]=TTFont(FONTS[k])
+    return _f[k]
+def text_path(s, k, size, x, y, track=0.0):
+    """outlined text, baseline at (x,y) in trim pt coords; returns (d, advance)"""
+    f=font(k); gs=f.getGlyphSet(); cmap=f.getBestCmap(); upm=f['head'].unitsPerEm; sc=size/upm
+    kern={}
+    try:
+        for t in f['kern'].kernTables: kern.update(t.kernTable)
+    except Exception: pass
+    pen=SVGPathPen(gs); cx=0.0; prev=None
+    for ch in s:
+        g=cmap.get(ord(ch))
+        if g is None: continue
+        if prev and (prev,g) in kern: cx+=kern[(prev,g)]
+        tp=TransformPen(pen,(sc,0,0,-sc,B+x+cx*sc,B+y))
+        gs[g].draw(tp); cx+=gs[g].width+track*upm/size if False else gs[g].width; cx+=track/sc; prev=g
+    return pen.getCommands(), cx*sc
+def text_w(s,k,size,track=0.0): return text_path(s,k,size,0,0,track)[1]
+src_bird=open('build/bird.d').read(); src_word=open('build/word.d').read()
+def place(d, sx, sy, s):
+    """transform path d (source px) by scale s and offset (trim coords)"""
+    def tf(m):
+        nums=[float(v) for v in re.findall(r'-?[\d.]+',m.group(0)[1:])]
+        out=[]
+        for i in range(0,len(nums),2): out.append(f'{B+sx+nums[i]*s:.3f},{B+sy+nums[i+1]*s:.3f}')
+        return m.group(0)[0]+' '.join(out)
+    return re.sub(r'[MLC][^MLCZ]*',tf,d)
+# ---- FRONT lockup: his lockup proportions kept exactly (bird + SYMERA as one unit) ----
+LX0,LY0,LX1,LY1=207,242,2961,1958
+LW=126.0; s=LW/(LX1-LX0); LH=(LY1-LY0)*s
+fx=(TW-LW)/2-LX0*s; fy=(TH-LH)/2-LY0*s-2.0
+F_BIRD=place(src_bird,fx,fy,s); F_WORD=place(src_word,fx,fy,s)
+# ---- BACK ----
+CH='charcoal'; CU='copper'
+L=19.0
+items=[]  # (plate, d)
+def add(plate,d): items.append((plate,d))
+d,w_name=text_path('Eric Hauser','serif',14.0,L,33.0); add(CU,d)
+d,_=text_path('Managing Partner','sans',7.0,L,44.0,track=0.15); add(CH,d)
+d,_=text_path('M: [phone removed]','sans',7.0,L,80.0); add(CH,d)
+d,_=text_path('ehauser@symera.com','sans',7.0,L,90.0); add(CH,d)
+d,w1=text_path('London  |  ','sans',7.0,L,100.0); add(CH,d)
+d,w2=text_path('Los Angeles','sansm',7.0,L+w1,100.0); add(CU,d)
+RULE_Y=108.5; RULE_W=text_w('Symera Partners, LLC.','serif',9.5)
+add(CH,f'M{B+L:.3f},{B+RULE_Y:.3f}H{B+L+RULE_W:.3f}V{B+RULE_Y+0.5:.3f}H{B+L:.3f}Z')
+d,w3=text_path('Symera Partners, LLC.','serif',9.5,L,120.0); add(CU,d)
+# small bird bottom-right (render 1), 0.6 in wide, copper foil (flat)
+bs=43.2/(2335-714); bx=TW-19.0-43.2-714*bs; by=TH-19.0-(1360-242)*bs-242*bs
+B_BIRD=place(src_bird,bx,by,bs)
+add(CU,B_BIRD)
+def svg(paths, title, guides=False):
+    body=''.join(f'<path d="{d}" fill="{c}" fill-rule="nonzero"/>' for d,c in paths)
+    return f'<svg xmlns="http://www.w3.org/2000/svg" width="{PW}pt" height="{PH}pt" viewBox="0 0 {PW} {PH}"><title>{title}</title>{body}</svg>'
+def evenodd(d): return d
+def plate(name, paths):
+    s_=svg([(d,'#000000') for d in paths], f'{ON} {name} v01')
+    s_=s_.replace('fill-rule="nonzero"','fill-rule="nonzero"')
+    open(f'out/{ON}_{name}_v01.svg','w').write(s_)
+    cairosvg.svg2pdf(bytestring=s_.encode(), write_to=f'build/{name}_rgb.pdf')
+    doc=pymupdf.open(f'build/{name}_rgb.pdf')
+    for x in range(1,doc.xref_length()):
+        if not doc.xref_is_stream(x): continue
+        try: st=doc.xref_stream(x).decode('latin1')
+        except Exception: continue
+        t2=re.sub(r'0 0 0 rg','0 0 0 1 k',st); t2=re.sub(r'0 0 0 RG','0 0 0 1 K',t2)
+        t2=re.sub(r'/\w+ cs 0 0 0 scn','0 0 0 1 k',t2)
+        if t2!=st: doc.update_stream(x,t2.encode('latin1'))
+    for pg in doc:
+        pg.set_trimbox(pymupdf.Rect(B,B,B+TW,B+TH)); pg.set_bleedbox(pg.mediabox)
+    doc.set_metadata({'title':f'{ON} {name} v01','author':'Peppermint Prepress','creator':'pp 1087 build'})
+    doc.save(f'out/{ON}_{name}_v01.pdf',garbage=3,deflate=True)
+# Bird paths use even-odd holes: potrace output = outer + inner contours; use evenodd fill for bird/word
+def plate_eo(name, paths):
+    s_=f'<svg xmlns="http://www.w3.org/2000/svg" width="{PW}pt" height="{PH}pt" viewBox="0 0 {PW} {PH}">'+''.join(f'<path d="{d}" fill="#000000" fill-rule="{r}"/>' for d,r in paths)+'</svg>'
+    open(f'out/{ON}_{name}_v01.svg','w').write(s_)
+    cairosvg.svg2pdf(bytestring=s_.encode(), write_to=f'build/{name}_rgb.pdf')
+    doc=pymupdf.open(f'build/{name}_rgb.pdf')
+    for x in range(1,doc.xref_length()):
+        if not doc.xref_is_stream(x): continue
+        try: st=doc.xref_stream(x).decode('latin1')
+        except Exception: continue
+        t2=st.replace('0 0 0 rg','0 0 0 1 k').replace('0 0 0 RG','0 0 0 1 K')
+        if t2!=st: doc.update_stream(x,t2.encode('latin1'))
+    for pg in doc:
+        pg.set_trimbox(pymupdf.Rect(B,B,B+TW,B+TH)); pg.set_bleedbox(pg.mediabox)
+    doc.set_metadata({'title':f'{ON} {name} v01','author':'Peppermint Prepress','creator':'pp 1087 build'})
+    doc.save(f'out/{ON}_{name}_v01.pdf',garbage=3,deflate=True)
+EO='evenodd'; NZ='nonzero'
+plate_eo('FRONT_1-PMS425U-K100',[(F_WORD,EO)])
+plate_eo('FRONT_2-HF-CH-115-1-K100',[(F_BIRD,EO)])
+plate_eo('FRONT_3-EMBOSS-REG-K100',[(F_BIRD,EO)])
+plate_eo('BACK_1-PMS425U-K100',[(d,NZ) for p,d in items if p==CH])
+plate_eo('BACK_2-HF-CH-115-1-K100',[(d,EO if d is B_BIRD else NZ) for p,d in items if p==CU])
+# colour masters (viewing only)
+CHX='#4E4F51'; CUX='#B87333'
+def master(name, paths):
+    s_=f'<svg xmlns="http://www.w3.org/2000/svg" width="{PW}pt" height="{PH}pt" viewBox="0 0 {PW} {PH}"><rect width="{PW}" height="{PH}" fill="#FBFAF7"/>'+''.join(f'<g id="{lid}"><path d="{d}" fill="{c}" fill-rule="{r}"/></g>' for lid,d,c,r in paths)+f'<rect x="{B}" y="{B}" width="{TW}" height="{TH}" fill="none" stroke="#FF00FF" stroke-width="0.25" id="TRIM"/></svg>'
+    open(f'out/{ON}_{name}_master_v01.svg','w').write(s_)
+master('FRONT',[('PMS-425U',F_WORD,CHX,EO),('HF-CH-115-1+EMBOSS',F_BIRD,CUX,EO)])
+master('BACK',[('PMS-425U' if p==CH else 'HF-CH-115-1',d,CHX if p==CH else CUX,EO if d is B_BIRD else NZ) for p,d in items])
+print('front lockup', round(LW,1),'x',round(LH,1),'pt; bird w',round((2335-714)*s,1),'pt; back name w',round(w_name,1),'company w',round(w3,1),'LA x',round(L+w1,1))
+# ===== pressman.py =====
+import numpy as np, subprocess, json, pymupdf, glob
+from PIL import Image
+from scipy import ndimage as ndi
+from skimage.morphology import skeletonize
+D=1200; ON='PP-2026-1087'; rep={}
+def ras(pdf):
+    subprocess.run(['pdftoppm','-r',str(D),'-gray','-singlefile',pdf,'build/_pm'],check=True)
+    return np.asarray(Image.open('build/_pm.pgm'))<128
+mm=25.4/D
+def widths(m):
+    dt=ndi.distance_transform_edt(m); sk=skeletonize(m); w=2*dt[sk]*mm
+    return dict(p1=round(float(np.percentile(w,1)),3),p5=round(float(np.percentile(w,5)),3),median=round(float(np.median(w)),3),lt0p10=round(float((w<0.10).mean()),3),lt0p15=round(float((w<0.15).mean()),3))
+def gaps(m):
+    inv=~m; dt=ndi.distance_transform_edt(inv); sk=skeletonize(inv); g=2*dt[sk]*mm
+    g=g[g<0.6]
+    return dict(min=round(float(g.min()),3) if g.size else None, p1=round(float(np.percentile(g,1)),3) if g.size else None, lt0p15_px=int((g<0.15).sum()), lt0p25_px=int((g<0.25).sum()))
+for f in sorted(glob.glob(f'out/{ON}_*_v01.pdf')):
+    d=pymupdf.open(f); p=d[0]; n=f.split(ON+'_')[1].replace('_v01.pdf','')
+    c=b''.join(d.xref_stream(x) or b'' for x in range(1,d.xref_length()) if d.xref_is_stream(x))
+    rep[n]=dict(images=len(p.get_images()), fonts=len(p.get_fonts()), trim=[round(v,2) for v in p.trimbox], media=[round(v,2) for v in p.mediabox],
+                rgb_ops=c.count(b' rg')+c.count(b' RG'), cmyk_ops=c.count(b' k\n')+c.count(b' k ')+c.count(b' K'))
+    m=ras(f); rep[n]['strokes_mm']=widths(m)
+    if 'HF' in n: rep[n]['gaps_mm']=gaps(m)
+    Bp=int(4.5/72*D); H,W=m.shape; ys,xs=np.where(m)
+    rep[n]['min_dist_to_trim_in']=round(float(min(xs.min()-Bp,W-Bp-1-xs.max(),ys.min()-Bp,H-Bp-1-ys.max()))/D,3)
+# registration: foil front == emboss front
+a=ras(f'out/{ON}_FRONT_2-HF-CH-115-1-K100_v01.pdf'); b=ras(f'out/{ON}_FRONT_3-EMBOSS-REG-K100_v01.pdf')
+rep['foil_vs_emboss_iou']=round(float((a&b).sum()/(a|b).sum()),4)
+# fidelity: front lockup vs his source at the same scale
+src=np.asarray(Image.open('in/bird.png').convert('L'))<160
+word=ras(f'out/{ON}_FRONT_1-PMS425U-K100_v01.pdf'); lock=a|word
+ys,xs=np.where(lock); crop=lock[ys.min():ys.max()+1, xs.min():xs.max()+1]
+sy,sx=np.where(src); sc=src[sy.min():sy.max()+1, sx.min():sx.max()+1]
+sci=np.asarray(Image.fromarray(sc.astype(np.uint8)*255).resize((crop.shape[1],crop.shape[0]),Image.LANCZOS))>127
+rep['fidelity_lockup_iou']=round(float((crop&sci).sum()/(crop|sci).sum()),4)
+# back emboss show-through zone: mirror of front bird on back vs back ink
+bk=ras(f'out/{ON}_BACK_1-PMS425U-K100_v01.pdf')|ras(f'out/{ON}_BACK_2-HF-CH-115-1-K100_v01.pdf')
+mir=np.fliplr(ndi.binary_dilation(a,iterations=int(0.04*D)))
+rep['back_art_inside_mirrored_emboss_px']=int((mir&bk).sum())
+print(json.dumps(rep,indent=1)); json.dump(rep,open('build/pressman.json','w'),indent=1)
+# ===== proof.py =====
+"""PP-2026-1087 proof v1 sheet + Production Key v01 (customer-facing raster, real Peppermint logo)."""
+import io, json, hashlib, subprocess, numpy as np, cairosvg, img2pdf
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from scipy import ndimage as ndi
+ON='PP-2026-1087'; OUT='out'; D=600; B=int(round(4.5/72*D))
+F='/usr/share/fonts/opentype/inter/'
+fb=lambda s: ImageFont.truetype(F+'Inter-Bold.otf',s); fr=lambda s: ImageFont.truetype(F+'Inter-Regular.otf',s); fm=lambda s: ImageFont.truetype(F+'Inter-Medium.otf',s)
+INK,MUTE,LINE=(32,30,30),(110,104,98),(220,214,206)
+def logo(h):
+    svg=open('build/logo_dark.svg').read(); w=int(round(h*1000.6/186.28))
+    return Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode(),output_width=w,output_height=h))).convert('RGBA')
+def mask(name):
+    subprocess.run(['pdftoppm','-r',str(D),'-gray','-singlefile',f'{OUT}/{ON}_{name}_v01.pdf','build/_pr'],check=True)
+    m=np.asarray(Image.open('build/_pr.pgm'))<128; return m[B:-B,B:-B]
+fw=mask('FRONT_1-PMS425U-K100'); ff=mask('FRONT_2-HF-CH-115-1-K100'); fe=mask('FRONT_3-EMBOSS-REG-K100')
+bi=mask('BACK_1-PMS425U-K100'); bf=mask('BACK_2-HF-CH-115-1-K100')
+H,W=fw.shape; rng=np.random.default_rng(7)
+def paper():
+    g=ndi.gaussian_filter(rng.normal(0,1,(H,W)),1.2)*3.0+ndi.gaussian_filter(rng.normal(0,1,(H,W)),6)*2.0
+    base=np.array([246,244,239],np.float32); return np.clip(base[None,None,:]+g[...,None],0,255)
+def ink(a,m,col=(78,79,81)):
+    mf=ndi.gaussian_filter(m.astype(np.float32),0.7)[...,None]; c=np.array(col,np.float32)
+    # uncoated: slightly mottled ink
+    mott=1+ndi.gaussian_filter(rng.normal(0,1,(H,W)),2)[...,None]*0.04
+    return a*(1-mf*0.97)+c*mott*mf*0.97
+def foil(a,m,emboss=None):
+    yy,xx=np.mgrid[0:H,0:W]; sweep=0.5+0.5*np.sin((xx*0.9-yy*1.6)/W*np.pi*2.2)
+    lo=np.array([128,72,38],np.float32); hi=np.array([236,170,118],np.float32)
+    col=lo[None,None,:]+(hi-lo)[None,None,:]*(sweep**1.6)[...,None]
+    mf=ndi.gaussian_filter(m.astype(np.float32),0.6)[...,None]
+    out=a*(1-mf)+col*mf
+    if emboss is not None:
+        e=ndi.gaussian_filter(emboss.astype(np.float32),3.0)
+        gy,gx=np.gradient(e); shade=(gx*-1.0+gy*-1.4)*60
+        out=out+shade[...,None]
+        sh=ndi.gaussian_filter(ndi.shift(emboss.astype(np.float32),(5,4)),4)*(1-ndi.gaussian_filter(emboss.astype(np.float32),1))
+        out=out*(1-0.10*sh[...,None])
+    return out
+F_=foil(ink(paper(),fw),ff,fe); B_=foil(ink(paper(),bi),bf)
+FS=Image.fromarray(np.clip(F_,0,255).astype(np.uint8)); BS=Image.fromarray(np.clip(B_,0,255).astype(np.uint8))
+FS.save('build/front_sim.png'); BS.save('build/back_sim.png')
+def framed(card,w):
+    h=int(round(w*card.height/card.width)); c=card.resize((w,h),Image.LANCZOS); pad=10
+    can=Image.new('RGBA',(w+2*pad+30,h+2*pad+30),(0,0,0,0)); sh=Image.new('RGBA',can.size,(0,0,0,0))
+    ImageDraw.Draw(sh).rectangle([pad+12,pad+16,pad+12+w,pad+16+h],fill=(0,0,0,70)); can.alpha_composite(sh.filter(ImageFilter.GaussianBlur(10)))
+    can.paste(c,(pad,pad)); ImageDraw.Draw(can).rectangle([pad,pad,pad+w-1,pad+h-1],outline=(200,196,190),width=2); return can
+def wrap(d,t,f,mw):
+    out,cur=[], ''
+    for wd in t.split():
+        x=(cur+' '+wd).strip()
+        if d.textlength(x,font=f)<=mw: cur=x
+        else: out.append(cur); cur=wd
+    out.append(cur); return out
+def sw(d,x,y,col,t1,t2,R):
+    d.rectangle([x,y+6,x+34,y+40],fill=col,outline=(150,145,140),width=2); d.text((x+52,y),t1,font=fm(28),fill=INK); yy=y
+    for ln in wrap(d,t2,fr(24),R-x-52): yy+=34; d.text((x+52,yy),ln,font=fr(24),fill=MUTE)
+    return yy+58
+def sheet():
+    W_,H_=2400,2480; S=Image.new('RGB',(W_,H_),(250,248,244)); d=ImageDraw.Draw(S); L,R=110,W_-110
+    lg=logo(56); S.paste(lg,(L,70),lg)
+    d.text((R,72),f'PROOF v1  ·  {ON}',font=fb(44),fill=INK,anchor='ra')
+    d.text((R,132),'Eric Hauser · Symera Partners  ·  500 cards  ·  3.5 × 2 in  ·  32pt white uncoated',font=fr(30),fill=MUTE,anchor='ra')
+    d.line([L,200,R,200],fill=LINE,width=3); y=240; cw=1300
+    d.text((L,y),'FRONT  ·  copper foil bird, embossed so it rises  ·  SYMERA in charcoal',font=fb(30),fill=INK); y+=60
+    f1=framed(FS,cw); S.paste(f1,(L-10,y),f1); x=L+cw+90; yy=y
+    d.text((x,yy),'FINISHES',font=fb(30),fill=INK); yy+=54
+    yy=sw(d,x,yy,(184,115,51),'Copper foil · 115-1','Copper/Bronze from our swatch card. The bird on the front; on the back your name, Los Angeles, the company line and a small bird.',R)
+    yy=sw(d,x,yy,(205,200,190),'Registered emboss (front)','The bird is pressed up from behind, lined up with the foil, so it stands off the card.',R)
+    yy=sw(d,x,yy,(78,79,81),'Charcoal ink · PANTONE 425 U','SYMERA, title, phone, email, London and the rule. Matched to the grey in your logo.',R)
+    d.line([x,yy,R,yy],fill=LINE,width=2); yy+=22
+    d.text((x,yy),'YOUR LOGO',font=fb(26),fill=INK); yy+=46
+    for s_ in ['Bird and SYMERA traced from your file as sharp vectors. Shapes and spacing unchanged.']:
+        for ln in wrap(d,s_,fr(24),R-x): d.text((x,yy),ln,font=fr(24),fill=INK); yy+=34
+    y+=f1.height+60
+    d.text((L,y),'BACK  ·  layout from render 1, your lines',font=fb(30),fill=INK); y+=60
+    b1=framed(BS,cw); S.paste(b1,(L-10,y),b1); x=L+cw+90; yy=y
+    d.text((x,yy),'CHECK EVERY LINE',font=fb(26),fill=INK); yy+=46
+    for s_ in ['Eric Hauser','Managing Partner','M: [phone removed]','ehauser@symera.com','London | Los Angeles','Symera Partners, LLC.']:
+        d.text((x,yy),s_,font=fr(26),fill=INK); yy+=40
+    yy+=20; d.line([x,yy,R,yy],fill=LINE,width=2); yy+=22
+    for s_ in ['Size 3.5 × 2 in, square corners','32pt white uncoated','500 cards']:
+        d.text((x,yy),s_,font=fr(26),fill=INK); yy+=40
+    by=H_-260; d.rectangle([L,by,R,by+130],fill=(255,255,255),outline=LINE,width=2)
+    d.text((L+30,by+24),'Check the name, title, phone, email and company line letter by letter.',font=fm(28),fill=INK)
+    d.text((L+30,by+70),'Reply with changes, or click Approve Proof on your order page. Nothing prints until you approve.',font=fr(26),fill=MUTE)
+    d.text((L,H_-90),'Foil shine and emboss are a screen simulation. Peppermint  ·  printpeppermint.com',font=fr(22),fill=MUTE)
+    S.save(f'{OUT}/{ON}_proof_v1.jpg',quality=90)
+def key(rep):
+    W_,H_=2400,2900; S=Image.new('RGB',(W_,H_),'white'); d=ImageDraw.Draw(S); L,R=110,W_-110
+    lg=logo(56); S.paste(lg,(L,70),lg)
+    d.text((R,72),f'PRODUCTION KEY v01  ·  {ON}',font=fb(44),fill=INK,anchor='ra')
+    d.text((R,132),'Plates v01 · logo traced from customer 3169 px file (silent fidelity)',font=fr(30),fill=MUTE,anchor='ra')
+    d.line([L,200,R,200],fill=LINE,width=3); y=240
+    rows=[('Product','Business cards, 1 name (Eric Hauser)'),('Trim','3.5 × 2 in (88.9 × 50.8 mm), square corners; bleed 1/16 in (white ground, nothing bleeds)'),
+          ('Quantity','500'),('Stock','32pt white uncoated (single ply)'),('Front','PMS 425 U charcoal (SYMERA) + hot foil HF-CH-115-1 Copper/Bronze (bird) + registered emboss (bird)'),
+          ('Back','PMS 425 U charcoal (title, contact, London |, rule) + hot foil HF-CH-115-1 (name, Los Angeles, company, small bird); back bird flat, no emboss'),
+          ('Press order','Charcoal ink both sides → foil front + back → registered emboss front'),('In-hand','No hard date given  ·  Priority: no'),('Approval','Customer proof v1 pending')]
+    for k,v in rows:
+        d.text((L,y),k,font=fb(28),fill=INK); lines=wrap(d,v,fr(28),R-L-330)
+        for ln in lines: d.text((L+330,y),ln,font=fr(28),fill=INK); y+=42
+        y+=10
+    y+=20; d.line([L,y,R,y],fill=LINE,width=2); y+=30
+    d.text((L,y),'PLATES (all vector, no fonts, no images; DeviceCMYK K100)',font=fb(28),fill=INK); y+=52
+    for p in ['FRONT_1-PMS425U-K100','FRONT_2-HF-CH-115-1-K100','FRONT_3-EMBOSS-REG-K100 (identical to FRONT_2 art; die maker sets spread)','BACK_1-PMS425U-K100','BACK_2-HF-CH-115-1-K100']:
+        d.text((L+20,y),f'{ON}_{p}_v01',font=fr(26),fill=INK); y+=42
+    y+=20; d.line([L,y,R,y],fill=LINE,width=2); y+=30
+    d.text((L,y),'PAY-ATTENTION',font=fb(28),fill=(180,60,50)); y+=50
+    f2=rep['FRONT_2-HF-CH-115-1-K100']; b2=rep['BACK_2-HF-CH-115-1-K100']
+    pa=[f"Front bird foil: strokes median {f2['strokes_mm']['median']} mm; the tapered tips run under 0.1 mm ({round(f2['strokes_mm']['lt0p10']*100,1)}% of centre-line) as in the customer's logo. Foil/emboss will thicken the tips slightly: fine.",
+        f"Bird line crossings close to a V: foil gaps down to {f2['gaps_mm']['min']} mm at the convergence points (as drawn). Keep foil pressure light so the crossings stay open.",
+        f"Back foil: EB Garamond SemiBold name/company + Inter Medium 7 pt 'Los Angeles'; {round(b2['strokes_mm']['lt0p10']*100,1)}% of centre-line under 0.1 mm (serif tips, small bird tips). 7 pt foil type: keep sharp.",
+        "Emboss plate = foil plate art (registered). Back art stays clear of the mirrored emboss zone (0 px overlap).",
+        "Charcoal is a spot PMS 425 U (uncoated). Not rich black, not CMYK."]
+    for t in pa:
+        for ln in wrap(d,'• '+t,fr(26),R-L-20): d.text((L+20,y),ln,font=fr(26),fill=INK); y+=38
+        y+=8
+    y+=20; d.text((L,y),'FINISH MAP (foil = green, emboss = orange outline)',font=fb(28),fill=INK); y+=50
+    def fmap(ink_m,foil_m,emb=None):
+        img=np.full((H,W,3),255,np.uint8); img[ink_m]=(90,90,90); img[foil_m]=(57,255,20)
+        im=Image.fromarray(img)
+        if emb is not None:
+            edge=emb^ndi.binary_erosion(emb,iterations=3); a=np.asarray(im).copy(); a[edge]=(255,140,0); im=Image.fromarray(a)
+        return im
+    for im in [fmap(fw,ff,fe), fmap(bi,bf)]:
+        th=im.resize((1000,int(1000*H/W))); S.paste(th,(L if im is not None else L,y)); d.rectangle([L,y,L+th.width,y+th.height],outline=LINE,width=2); y+=th.height+30
+    S=S.crop((0,0,W_,min(H_,y+60)))
+    S.save(f'{OUT}/{ON}_production_key_v01.jpg',quality=90)
+if __name__=='__main__':
+    rep=json.load(open('build/pressman.json')); sheet(); key(rep)
+    open(f'{OUT}/{ON}_proof_v1.pdf','wb').write(img2pdf.convert([f'{OUT}/{ON}_proof_v1.jpg',f'{OUT}/{ON}_production_key_v01.jpg'],dpi=200))
+    print(hashlib.sha256(open(f'{OUT}/{ON}_proof_v1.jpg','rb').read()).hexdigest())

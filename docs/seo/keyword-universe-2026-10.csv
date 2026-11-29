@@ -1,0 +1,8 @@
+ARCHIVED-STUB,moved to Google Drive on 2026-10-02 to free project space (full file 810 keywords x 15 cols; CRLF converted to LF)
+drive_folder,"Peppermint Project Archive / 05 data files (csv, json)" https://drive.google.com/drive/folders/1-4a1g-J_41k4iRkII3T9W2DxOS6OMOOI
+part1of4,1x_RJH7uFobINApTZx3pNR9Rxpfeb0Pch
+part2of4,1AJfqi39sa5XAGbN8IhGZycNNSCmqi-Uc
+part3of4,1gJRMwP97YFmf4mr8SVHrqlv1MdlYZgix
+part4of4,1N8O3uBVBxcf1Ik1OymuGoVdvbSQkhm0o
+how_to_restore,"Download each part with the Google Drive download tool (base64) in order, decode, concatenate part1..part4. Header row is in part1 only."
+columns,"keyword,family,cluster,fit,volume,kd,cpc,intent,position,opportunity_score,note,..."

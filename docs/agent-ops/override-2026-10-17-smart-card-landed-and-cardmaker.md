@@ -1,0 +1,9 @@
+# Standing override, 17 Oct 2026 ~20:45 UTC (Austin, Cowork, on QR-2026-1478 Ariane @ theCliniQLMD): smart-card landed cost, CARDMAKER for PVC NFC, front-end ladders must make money
+
+Austin: "Let's go with Cardmaker... take the print price and then also include their shipping and, of course, our fixed cost... We usually add $30, and then ground shipping is $15, which we bake into the print price... We're a premium offer, and we're not the bottom feeder... make sure that we get that pricing updated on the front end as soon as possible for the NFC plastic, wood, and metal. Make sure we're making money in all of those products."
+
+1. **Landed cost for smart cards** (PVC, NFC, wood, metal, hybrid) = the vendor's print price (setup included) + the vendor's air DDP to Detroit (Handy) for that order + **$30 fixed** (proofing, order processing) + **$15 US ground** (baked into the print price). `smart_card_settings.fixed_cost_cents` set to 4500 on 17 Oct to match.
+2. **Floor 2.5x landed** on quotes and public ladders. "Premium, not bottom feeder": don't chase the cheapest market price, but stay explainable next to it.
+3. **CARDMAKER (Will Huang, info@card-maker.com) is approved as the default maker for PVC NFC cards.** This clears the new-vendor gate for that family. Wood, metal and hybrid follow whichever maker lands cheapest at equal quality (CARDMAKER, or Vigor on hybrid at 200+). CLF: no new work.
+4. **Public smart-card ladders** (PVC NFC, plain plastic, wood, metal, hybrid) get repriced so every tier clears 2.5x landed on the current maker's firm prices. Tiers that can't clear it at a sane price are removed (for example 25-card PVC). Build-only in Lovable; Austin publishes.
+5. QR-2026-1478: Austin wants a $375–395 close at 100 once CARDMAKER's single-design price confirms it clears 2.5x. Status: `claude/quotes/qr-2026-1478-cliniqlmd-00-status.md`.

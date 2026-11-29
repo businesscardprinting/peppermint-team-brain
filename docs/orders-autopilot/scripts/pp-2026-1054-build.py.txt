@@ -1,0 +1,530 @@
+# PP-2026-1054 proof v1 / plates v01 build (Orders Autopilot run 348 fork P1, 9 Nov 2026)
+# Inputs: customer mockup metal-black.png (quote-attachments/anonymous/9d40da3d.../metal-black.png) + firm logo https://static.wixstatic.com/media/7b5b91_f08da4411054461b92a7de2a5509f718~mv2.png (site_logo.png).
+# Fonts: Poppins 600 (fontsource woff via jsdelivr), Poppins Regular. potrace binary (apt). Order: masks.py, mock_masks.py, front_masks.py, front_build.py, back_build.py, assemble.py, sim.py, sheet.py, key.py, fidelity.py.
+# Swoosh v2 option (website version): replace S in front_masks.py with the official gold mask (o_gold, y<725) instead of the mockup gold.
+
+# ===== common.py =====
+import numpy as np, subprocess, re, os
+from PIL import Image
+TW,TH=85.60,53.98          # CR80 trim mm
+BL=1.5875                  # house bleed 1/16 in
+K=85.6/1125.0              # mockup px -> mm
+DY=(TH-673*K)/2            # extra height split top/bottom
+FX0,FY0=60,71; BX0,BY0=1245,71
+MM=72/25.4
+def mock2mm(x,y,side='F'):
+    x0,y0=(FX0,FY0) if side=='F' else (BX0,BY0)
+    return (x-x0)*K,(y-y0)*K+DY
+def potrace_group(mask,name,px2mm):
+    """mask: bool array; px2mm=(sx,sy,ox,oy): mm = px*s + o. returns svg <g> in mm user units"""
+    H,W=mask.shape
+    Image.fromarray((~mask).astype(np.uint8)*255).convert('1').save(f'/tmp/{name}.bmp')
+    subprocess.run(['potrace','-b','svg','-t','4','-a','0.9','-O','0.05','--flat','-o',f'/tmp/{name}.svg',f'/tmp/{name}.bmp'],check=True)
+    s=open(f'/tmp/{name}.svg').read()
+    g=re.search(r'<g transform="([^"]+)"[^>]*>(.*?)</g>',s,re.S)
+    tr,body=g.group(1),g.group(2)
+    body=re.sub(r'\s*fill="[^"]*"','',body)
+    sx,sy,ox,oy=px2mm
+    # potrace svg: user units = px (pt at 72dpi default since bmp dpi none) -> check width attr
+    wpt=float(re.search(r'width="([\d.]+)pt"',s).group(1))
+    f=wpt/W  # pt per px in potrace output
+    import svgpathtools as spt
+    Hp=float(re.search(r'translate\(([-\d.]+),([-\d.]+)\)',tr).group(2))
+    def T(z):
+        X=z.real*0.1; Y=Hp-z.imag*0.1      # potrace units -> px (pt)
+        return (X/f*sx+ox, Y/f*sy+oy)
+    out=[]
+    for d in re.findall(r'd="([^"]+)"',body):
+        p=spt.parse_path(d.replace('\n',' '))
+        for sub in p.continuous_subpaths():
+            a=T(sub.start); seg=[f'M{a[0]:.4f},{a[1]:.4f}']
+            for e in sub:
+                if isinstance(e,spt.CubicBezier):
+                    c1,c2,en=T(e.control1),T(e.control2),T(e.end); seg.append(f'C{c1[0]:.4f},{c1[1]:.4f} {c2[0]:.4f},{c2[1]:.4f} {en[0]:.4f},{en[1]:.4f}')
+                else:
+                    en=T(e.end); seg.append(f'L{en[0]:.4f},{en[1]:.4f}')
+            seg.append('Z'); out.append(''.join(seg))
+    return f'<path id="{name}" fill-rule="nonzero" d="{" ".join(out)}"/>'
+
+# ===== textpath.py =====
+from fontTools.ttLib import TTFont
+from fontTools.pens.svgPathPen import SVGPathPen
+from fontTools.pens.transformPen import TransformPen
+from fontTools.pens.boundsPen import BoundsPen
+_cache={}
+def font(p):
+    if p not in _cache: _cache[p]=TTFont(p)
+    return _cache[p]
+def layout(fp,text,size,track,x,base):
+    """size mm (em), track in em; returns (d, bbox) with y-down mm coords, x=left of first glyph origin"""
+    f=font(fp); gs=f.getGlyphSet(); cmap=f.getBestCmap(); upm=f['head'].unitsPerEm; hmtx=f['hmtx']
+    sc=size/upm; pen=SVGPathPen(gs); bp=BoundsPen(gs); cx=0
+    kern={}
+    for i,ch in enumerate(text):
+        g=cmap[ord(ch)]
+        t=(sc,0,0,-sc,x+cx*sc,base)
+        gs[g].draw(TransformPen(pen,t)); gs[g].draw(TransformPen(bp,t))
+        cx+=hmtx[g][0]+(track*upm if i<len(text)-1 else 0)
+    return pen.getCommands(), bp.bounds
+def fit(fp,text,box,track0=0.0,fix_track=None):
+    """box=(x0,y0,x1,y1) ink bbox in mm. solve size from height, track from width, place by bbox."""
+    x0,y0,x1,y1=box
+    size=1.0; track=track0 if fix_track is None else fix_track
+    for _ in range(30):
+        d,b=layout(fp,text,size,track,0,0)
+        h=b[3]-b[1]; w=b[2]-b[0]
+        size*= (y1-y0)/h
+        d,b=layout(fp,text,size,track,0,0); w=b[2]-b[0]
+        if fix_track is None:
+            track+= ((x1-x0)-w)/size/max(1,len(text)-1)
+    d,b=layout(fp,text,size,track,0,0)
+    dx=x0-b[0]; dy=y1-b[3]
+    d,b=layout(fp,text,size,track,dx,dy)
+    return d,b,size,track
+
+# ===== masks.py =====
+from PIL import Image; import numpy as np
+from scipy import ndimage
+a=np.array(Image.open('/home/claude/r348/in/site_logo.png').convert('RGBA')).astype(float)
+al=a[...,3]/255.0
+def near(c,tol=40): return (np.abs(a[...,:3]-np.array(c)).sum(2)<tol)
+grey=near((144,145,145))*al; gold=near((135,118,78))*al; white=near((255,255,255))*al
+np.save('o_grey.npy',grey); np.save('o_gold.npy',gold); np.save('o_white.npy',white)
+
+# ===== mock_masks.py =====
+from PIL import Image; import numpy as np
+from scipy import ndimage
+a=np.array(Image.open('/home/claude/r348/in/metal-black.png').convert('RGB')).astype(float)
+mx=a.max(2); mn=a.min(2); sat=(mx-mn)/np.maximum(mx,1)
+gold=np.clip((sat-0.25)/0.2,0,1)*np.clip((mx-90)/60,0,1)
+silver=np.clip((mx-95)/60,0,1)*np.clip((0.22-sat)/0.1,0,1)
+np.save('m_gold.npy',gold); np.save('m_silver.npy',silver)
+Image.fromarray((silver*255).astype(np.uint8)).save('m_silver.png'); Image.fromarray((gold*255).astype(np.uint8)).save('m_gold.png')
+
+# ===== front_masks.py =====
+import numpy as np
+from PIL import Image, ImageDraw
+from scipy import ndimage
+from skimage import measure
+og=np.load('o_grey.npy'); ogo=np.load('o_gold.npy'); ow=np.load('o_white.npy')
+ms=np.load('m_silver.npy'); mg=np.load('m_gold.npy')
+P=420
+H0,W0=og.shape; H,W=H0,W0+2*P
+pad=lambda a: np.pad(a,((0,0),(P,P)))
+og,ogo,ow=pad(og),pad(ogo),pad(ow)
+s=478/1403.0; tx=383-17*s; ty=192.0
+yy,xx=np.mgrid[0:H,0:W].astype(np.float32)
+mx=(xx-P)*s+tx; my=yy*s+ty
+samp=lambda m: ndimage.map_coordinates(m.astype(np.float32),[my,mx],order=3,mode='constant')
+Ms=ndimage.gaussian_filter(samp(ms),2.0); Mg=ndimage.gaussian_filter(samp(mg),3.0)
+agzone=yy<725
+Loff=(og>0.5)&agzone
+Occ=ndimage.binary_dilation(((ogo>0.3)|(ow>0.3))&agzone,iterations=4)
+Lfull=Loff|((Ms>0.5)&Occ)
+Lfull=ndimage.binary_opening(Lfull,iterations=1)
+# swoosh: mockup gold, two pieces (cut by A leg). smooth each contour.
+S0=(Mg>0.5)&agzone; S0=ndimage.binary_opening(S0,iterations=2)
+lab,n=ndimage.label(S0); sizes=ndimage.sum(S0,lab,range(1,n+1))
+S=np.zeros_like(S0)
+for i,v in enumerate(sizes):
+    if v<2000: continue
+    comp=np.pad(lab==i+1,2)
+    c=max(measure.find_contours(comp.astype(float),0.5),key=len)[:-1]
+    # resample by arc length
+    d=np.r_[0,np.cumsum(np.hypot(*np.diff(c,axis=0).T))]; L=d[-1]; t=np.arange(0,L,1.0)
+    c=np.c_[np.interp(t,d,c[:,0]),np.interp(t,d,c[:,1])]
+    # protect tips: points with extreme x (left/right ends) get small sigma
+    xs=c[:,1]; tipdist=np.minimum(np.abs(xs-xs.min()),np.abs(xs-xs.max()))
+    sm=np.empty_like(c)
+    for sig,mask in ((14,tipdist>60),(3,tipdist<=60)):
+        f=np.c_[ndimage.gaussian_filter1d(c[:,0],sig,mode='wrap'),ndimage.gaussian_filter1d(c[:,1],sig,mode='wrap')]
+        sm[mask]=f[mask]
+    # blend transition
+    w=np.clip((tipdist-40)/40,0,1)[:,None]
+    f14=np.c_[ndimage.gaussian_filter1d(c[:,0],14,mode='wrap'),ndimage.gaussian_filter1d(c[:,1],14,mode='wrap')]
+    f3=np.c_[ndimage.gaussian_filter1d(c[:,0],3,mode='wrap'),ndimage.gaussian_filter1d(c[:,1],3,mode='wrap')]
+    sm=w*f14+(1-w)*f3
+    im=Image.new('L',(W+4,H+4),0); ImageDraw.Draw(im).polygon([(p[1],p[0]) for p in sm],fill=1)
+    S|=np.array(im,bool)[2:-2,2:-2]
+Sc=ndimage.binary_closing(S,structure=np.ones((9,160)))|S
+Sc=ndimage.binary_fill_holes(Sc)
+# A right leg: straight stroke, edges fitted on the official art (rows 150-620)
+yl=yy; xl=xx-P
+leg=(yl>=150)&(yl<=600)&(xl>=360+0.4846*(yl-150))&(xl<=514+0.4615*(yl-150))
+gap=7
+dil=lambda m,r: ndimage.distance_transform_edt(~m)<=r
+gold=Sc&~dil(leg,gap)
+lab,n=ndimage.label(gold); sz=ndimage.sum(gold,lab,range(1,n+1)); gold=np.isin(lab,[i+1 for i,v in enumerate(sz) if v>500])
+silver=((Lfull|(leg&Sc))&~dil(gold,gap))
+silver=ndimage.binary_opening(silver,iterations=1)
+T=leg&Sc
+np.save('f_ag_silver.npy',silver); np.save('f_ag_gold.npy',gold)
+v=np.zeros((H,W,3),np.uint8); v[silver]=(220,220,220); v[gold]=(220,180,80)
+Image.fromarray(v[:725]).save('f_ag_view.png')
+Image.fromarray(v[250:650,P+300:P+1000]).resize((1400,800),Image.NEAREST).save('f_ag_zoom.png')
+print(silver.sum(),gold.sum(),T.sum(),'P',P)
+
+# ===== front_build.py =====
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+from common import *
+P=420; s=478/1403.0; tx=383-17*s; ty=192.0; U=3
+og=np.pad(np.load('o_grey.npy'),((0,0),(P,P))); ogo=np.pad(np.load('o_gold.npy'),((0,0),(P,P)))
+silver=np.load('f_ag_silver.npy'); gold=np.load('f_ag_gold.npy')
+H,W=og.shape; yy=np.repeat(np.arange(H)[:,None],W,1)
+gap=7
+# AG silver soft: official soft where official had letters, binary elsewhere (strip fills)
+soft=np.where(og>0.02, og, silver.astype(float))
+soft=soft*ndimage.binary_dilation(silver,iterations=2)
+soft[ndimage.distance_transform_edt(~gold)<=gap]=0
+soft[yy>=725]=0
+ag_s=soft
+# texts
+txt_gold=np.where(yy>740,ogo,0.0)
+txt_silver=np.where(yy>740,og,0.0)
+def up(a): 
+    a=ndimage.gaussian_filter(a.astype(np.float32),0.6)
+    return ndimage.zoom(a,U,order=3)>0.5
+def upb(m): return up(m.astype(np.float32))
+SIL=up(ag_s)|up(txt_silver)
+GLD=upb(gold)|up(txt_gold)
+np.save('F_SIL.npy',SIL); np.save('F_GLD.npy',GLD)
+sx=s*K/U; ox=(-P*s+tx-FX0)*K; oy=(ty-FY0)*K+DY
+gs=potrace_group(SIL,'F_SIL',(sx,sx,ox,oy)); gg=potrace_group(GLD,'F_GLD',(sx,sx,ox,oy))
+# gold bar (mock y 630-644) full width + bleed
+y0=(630-FY0)*K+DY; y1=(644-FY0)*K+DY
+bar=f'<rect x="{-BL}" y="{y0:.4f}" width="{TW+2*BL}" height="{y1-y0:.4f}"/>'
+open('front_groups.txt','w').write(repr(dict(sil=gs,gld=gg,bar=bar)))
+print('bar mm',y0,y1, 'logo mm x', ox, 'scale', sx)
+
+# ===== back_build.py =====
+import sys, numpy as np, segno
+sys.path.insert(0,'/home/claude/r348/build')
+from scipy import ndimage
+from textpath import layout
+from common import *
+PS='/home/claude/r348/fonts/poppins-600.woff'; PR='/usr/share/fonts/truetype/google-fonts/Poppins-Regular.ttf'
+def mb(x0,y0,x1,y1): a=mock2mm(x0,y0,'B'); b=mock2mm(x1,y1,'B'); return (a[0],a[1],b[0],b[1])
+def place(fp,text,size,track,box,valign='center'):
+    d,b=layout(fp,text,size,track,0,0)
+    dx=box[0]-b[0]
+    dy=((box[1]+box[3])/2-(b[1]+b[3])/2) if valign=='center' else box[3]-b[3]
+    return layout(fp,text,size,track,dx,dy)
+sil=[]; gld=[]; info={}
+from textpath import fit
+d,b,s,t=fit(PS,'AYDEN ARREDONDO',mb(1376,223,1900,259)); sil.append(d); info['name']=(s,t,b)
+d,b,s,t=fit(PS,'AI CONSULTANT & CASE MANAGER',mb(1376,288,1974,306)); gld.append(d); info['title']=(s,t,b)
+CS,CT=2.05,0.045
+for k,txt,box in (('phone','[phone removed]',(1421,375,1636,405)),('email','AYDEN@HTXTRIALLAWYERS.COM',(1420,432,1863,457)),
+                  ('web','HTXTRIALLAWYERS.COM',(1420,483,1743,502)),('addr1','2223 NORTH MAIN ST',(1420,533,1708,553)),('addr2','HOUSTON, TX 77009',(1420,568,1695,592))):
+    d,b=place(PR,txt,CS,CT,mb(*box)); sil.append(d); info[k]=(CS,CT,b)
+d,b=place(PR,'TAP OR SCAN',1.92,0.035,mb(2077,480,2246,498)); sil.append(d); info['tap']=(1.92,0.035,b)
+# gold rule under title + gold bar
+r=mb(1375,340,1447,343.5); gld.append(f'M{r[0]:.4f},{r[1]:.4f}H{r[2]:.4f}V{r[3]:.4f}H{r[0]:.4f}Z')
+bx=(1305-BX0)*K; gld.append(f'M{-BL},{-BL}H{bx:.4f}V{TH+BL}H{-BL}Z')
+# icons (stroked, mm)
+sw=1.6*K
+def m(x,y): return mock2mm(x,y,'B')
+icons=[]
+x0,y0=m(1382.8,375.3); x1,y1=m(1395.2,398.2); icons.append(f'<rect x="{x0:.4f}" y="{y0:.4f}" width="{x1-x0:.4f}" height="{y1-y0:.4f}" rx="{2.6*K:.4f}"/>')
+a=m(1387.3,394.0); c=m(1390.7,394.0); icons.append(f'<path d="M{a[0]:.4f},{a[1]:.4f}L{c[0]:.4f},{c[1]:.4f}" stroke-linecap="round"/>')
+x0,y0=m(1378.6,430.0); x1,y1=m(1399.6,445.0); icons.append(f'<rect x="{x0:.4f}" y="{y0:.4f}" width="{x1-x0:.4f}" height="{y1-y0:.4f}" rx="{2.0*K:.4f}"/>')
+p1=m(1379.5,431.5); p2=m(1389.1,438.4); p3=m(1398.7,431.5); icons.append(f'<path d="M{p1[0]:.4f},{p1[1]:.4f}L{p2[0]:.4f},{p2[1]:.4f}L{p3[0]:.4f},{p3[1]:.4f}" stroke-linejoin="round" stroke-linecap="round"/>')
+cx,cy=m(1389.5,489.2); R=10.6*K; icons.append(f'<circle cx="{cx:.4f}" cy="{cy:.4f}" r="{R:.4f}"/><ellipse cx="{cx:.4f}" cy="{cy:.4f}" rx="{R*0.42:.4f}" ry="{R:.4f}"/><path d="M{cx-R:.4f},{cy:.4f}H{cx+R:.4f}"/>')
+# pin
+t=m(1389.0,551.6); cxp,cyp=m(1389.0,538.2); Rp=7.6*K
+import math
+ang=math.radians(40)
+lx,ly=cxp-Rp*math.cos(ang),cyp+Rp*math.sin(ang); rx_,ry_=cxp+Rp*math.cos(ang),cyp+Rp*math.sin(ang)
+icons.append(f'<path d="M{t[0]:.4f},{t[1]:.4f}L{lx:.4f},{ly:.4f}A{Rp:.4f},{Rp:.4f} 0 1 1 {rx_:.4f},{ry_:.4f}Z" stroke-linejoin="round"/><circle cx="{cxp:.4f}" cy="{cyp:.4f}" r="{3.0*K:.4f}"/>')
+# tap waves
+tc=m(2040.6,489.6)
+for rr,deg in ((7.0,44),(12.4,42),(18.0,41)):
+    R_=rr*K; a_=math.radians(deg)
+    sx_,sy_=tc[0]+R_*math.cos(a_),tc[1]-R_*math.sin(a_); ex,ey=tc[0]+R_*math.cos(a_),tc[1]+R_*math.sin(a_)
+    icons.append(f'<path d="M{sx_:.4f},{sy_:.4f}A{R_:.4f},{R_:.4f} 0 0 1 {ex:.4f},{ey:.4f}" stroke-linecap="round"/>')
+icon_g=f'<g fill="none" stroke="#000" stroke-width="{sw:.4f}">{"".join(icons)}</g>'
+# QR
+q=segno.make('https://www.htxtriallawyers.com/ayden?via=qr',error='h',version=5,boost_error=False)
+mat=np.array([[1 if v else 0 for v in row] for row in q.matrix_iter(scale=1,border=0)],bool)
+N=mat.shape[0]
+qx0,qy0=mock2mm(2025,223,'B'); qx1,qy1=mock2mm(2261,459,'B')
+qs=((qx1-qx0)+(qy1-qy0))/2; mod=qs/N; cx0,cy0=(qx0+qx1)/2-qs/2,(qy0+qy1)/2-qs/2
+fin=np.zeros_like(mat)
+for (r0,c0) in ((0,0),(0,N-7),(N-7,0)): fin[r0:r0+7,c0:c0+7]=True
+ali=np.zeros_like(mat); ali[N-9:N-4,N-9:N-4]=True   # V5 alignment centre (30,30)
+clr=np.zeros_like(mat); cr,cc=N//2,N//2
+clr[cr-3:cr+4,cc-5:cc+6]=True
+qp=[]
+for i in range(N):
+    for j in range(N):
+        if mat[i,j] and not fin[i,j] and not ali[i,j] and not clr[i,j]:
+            qp.append(f'<circle cx="{cx0+(j+.5)*mod:.4f}" cy="{cy0+(i+.5)*mod:.4f}" r="{mod*0.43:.4f}"/>')
+def rr_ring(x,y,n,r_out,r_in,inset=1):
+    o=f'M{x+r_out},{y}H{x+n-r_out}A{r_out},{r_out} 0 0 1 {x+n},{y+r_out}V{y+n-r_out}A{r_out},{r_out} 0 0 1 {x+n-r_out},{y+n}H{x+r_out}A{r_out},{r_out} 0 0 1 {x},{y+n-r_out}V{y+r_out}A{r_out},{r_out} 0 0 1 {x+r_out},{y}Z'
+    xi,yi,ni=x+inset,y+inset,n-2*inset
+    i_=f'M{xi+r_in},{yi}A{r_in},{r_in} 0 0 0 {xi},{yi+r_in}V{yi+ni-r_in}A{r_in},{r_in} 0 0 0 {xi+r_in},{yi+ni}H{xi+ni-r_in}A{r_in},{r_in} 0 0 0 {xi+ni},{yi+ni-r_in}V{yi+r_in}A{r_in},{r_in} 0 0 0 {xi+ni-r_in},{yi}Z'
+    return o+i_
+def rr(x,y,n,r): return f'M{x+r},{y}H{x+n-r}A{r},{r} 0 0 1 {x+n},{y+r}V{y+n-r}A{r},{r} 0 0 1 {x+n-r},{y+n}H{x+r}A{r},{r} 0 0 1 {x},{y+n-r}V{y+r}A{r},{r} 0 0 1 {x+r},{y}Z'
+qd=''
+for (r0,c0) in ((0,0),(0,N-7),(N-7,0)):
+    x,y=cx0+c0*mod,cy0+r0*mod
+    qd+=rr_ring(x,y,7*mod,1.9*mod,1.1*mod,inset=mod)+rr(x+2*mod,y+2*mod,3*mod,0.9*mod)
+x,y=cx0+(N-9)*mod,cy0+(N-9)*mod
+qd+=rr_ring(x,y,5*mod,1.4*mod,0.7*mod,inset=mod)+rr(x+2*mod,y+2*mod,mod,0.35*mod)
+qr_g=f'<g>{"".join(qp)}<path d="{qd}" fill-rule="evenodd"/></g>'
+info['qr']=dict(N=N,module_mm=mod,size_mm=qs,mask=q.mask,version=q.version,err=q.error)
+# official-art groups: mini AG in QR centre, bottom-right lockup
+og=np.load('o_grey.npy'); ogo=np.load('o_gold.npy')
+U=3
+def upm(a): a=ndimage.gaussian_filter(a.astype(np.float32),0.6); return ndimage.zoom(a,U,order=3)>0.5
+yy=np.repeat(np.arange(og.shape[0])[:,None],og.shape[1],1)
+ag=np.where(yy<725,np.maximum(og,ogo),0)
+lock=np.where(yy>=740,np.maximum(og,ogo),0)
+# mini AG width 10 modules centred on QR centre; official AG x 15..1712 (1697 wide), y 0..717
+agw=10.4*mod; sA=agw/1697.0/U
+qcx,qcy=cx0+N*mod/2,cy0+N*mod/2
+gA=potrace_group(upm(ag),'B_AG',(sA,sA,qcx-(15+1697/2)*sA*U,qcy-(717/2)*sA*U))
+s2=231/1435.0*K/U
+lx,ly=mock2mm(2028,553,'B')
+gL=potrace_group(upm(lock),'B_LOCK',(s2,s2,lx-1*s2*U,ly-751*s2*U))
+open('back_groups.txt','w').write(repr(dict(sil_paths=sil,gld_paths=gld,icons=icon_g,qr=qr_g,ag=gA,lock=gL)))
+for k,v in info.items(): print(k,v if k=='qr' else (round(v[0],3),round(v[1],3),[round(x,2) for x in v[2]]))
+
+# ===== assemble.py =====
+import ast, cairosvg, os
+from common import *
+OUT='/home/claude/r348/out'; os.makedirs(OUT,exist_ok=True)
+F=ast.literal_eval(open('front_groups.txt').read()); B=ast.literal_eval(open('back_groups.txt').read())
+VW,VH=TW+2*BL,TH+2*BL
+def svg(body,title):
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{VW}mm" height="{VH}mm" viewBox="{-BL} {-BL} {VW} {VH}"><title>{title}</title><rect x="{-BL}" y="{-BL}" width="{VW}" height="{VH}" fill="#fff"/><g fill="#000">{body}</g></svg>'''
+P='PP-2026-1054_'
+plates={
+ 'FRONT_1-ENGRAVE-SILVER-K100': F['sil'],
+ 'FRONT_2-ENGRAVE-GOLDFILL-K100': F['gld']+F['bar'],
+ 'BACK_1-PRINT-SILVER-K100': ''.join(f'<path d="{d}"/>' for d in B['sil_paths'])+B['icons']+B['qr']+B['ag']+B['lock'],
+ 'BACK_2-PRINT-GOLD-K100': ''.join(f'<path d="{d}"/>' for d in B['gld_paths']),
+}
+r=3.18
+cut=f'<rect x="0" y="0" width="{TW}" height="{TH}" rx="{r}" ry="{r}" fill="none" stroke="#000" stroke-width="0.1"/>'
+plates['CUT-CR80-R3.18']=cut
+for k,b in plates.items():
+    s=svg(b,P+k)
+    open(f'{OUT}/{P}{k}_v01.svg','w').write(s)
+    cairosvg.svg2pdf(bytestring=s.encode(),write_to=f'{OUT}/{P}{k}_v01.pdf')
+print(sorted(os.listdir(OUT)))
+import pikepdf, re
+for k in plates:
+    fn=f'{OUT}/{P}{k}_v01.pdf'
+    p=pikepdf.open(fn,allow_overwriting_input=True); pg=p.pages[0]
+    cs=pg.Contents
+    c=b''.join(x.read_bytes() for x in cs) if isinstance(cs,pikepdf.Array) else cs.read_bytes()
+    c=re.sub(rb'1 1 1 rg /a\d+ gs\n0 0 [\d.]+ [\d.]+ re f\n',b'',c)
+    c=re.sub(rb'1 1 1 rg\n?0 0 [\d.]+ [\d.]+ re f\n',b'',c)
+    c=c.replace(b'0 0 0 rg',b'0 0 0 1 k').replace(b'0 0 0 RG',b'0 0 0 1 K')
+    assert b' rg' not in c and b' RG' not in c, (k, set(re.findall(rb'[\d. ]+ (?:rg|RG)',c)))
+    pg.Contents=p.make_stream(c)
+    p.docinfo['/Title']=f'{P}{k}_v01'; p.docinfo['/Creator']='Peppermint prepress'
+    p.save(fn)
+print('K-only ok')
+
+# ===== sim.py =====
+import numpy as np, subprocess
+from PIL import Image, ImageDraw
+from scipy import ndimage
+from common import *
+OUT='/home/claude/r348/out/PP-2026-1054_'
+def ras(name,dpi):
+    subprocess.run(['pdftoppm','-r',str(dpi),'-gray','-singlefile','-png',OUT+name+'_v01.pdf','/tmp/_r'],check=True)
+    a=1-np.array(Image.open('/tmp/_r.png').convert('L')).astype(np.float32)/255
+    b=int(round(BL/25.4*dpi)); return a[b:-b,b:-b]
+def corner_mask(H,W,dpi):
+    r=3.18/25.4*dpi; m=Image.new('L',(W,H),0); ImageDraw.Draw(m).rounded_rectangle((0,0,W-1,H-1),radius=r,fill=255); return np.array(m)/255.
+def brushed(H,W,base,amp,seed):
+    rng=np.random.default_rng(seed)
+    n=ndimage.gaussian_filter(rng.normal(0,1,(H,W)),(0.6,40))
+    n=n/n.std(); return base+amp*n
+def front(dpi=600):
+    s=ras('FRONT_1-ENGRAVE-SILVER-K100',dpi); g=ras('FRONT_2-ENGRAVE-GOLDFILL-K100',dpi)
+    H,W=s.shape
+    blk=np.stack([brushed(H,W,30,3.5,1)]*3,-1)+np.array([0,0,1.5])
+    sv=brushed(H,W,205,10,2); silv=np.stack([sv,sv,sv+3],-1)
+    gv=brushed(H,W,0,8,3); gold=np.stack([212+gv,170+gv*0.9,88+gv*0.6],-1)
+    img=blk*(1-s[...,None])+silv*s[...,None]; img=img*(1-g[...,None])+gold*g[...,None]
+    return img.clip(0,255).astype(np.uint8),corner_mask(H,W,dpi)
+def back(dpi=600):
+    s=ras('BACK_1-PRINT-SILVER-K100',dpi); g=ras('BACK_2-PRINT-GOLD-K100',dpi)
+    H,W=s.shape
+    rng=np.random.default_rng(5); n=ndimage.gaussian_filter(rng.normal(0,1,(H,W)),1)*1.2
+    blk=np.stack([26+n,26+n,28+n],-1)
+    silv=np.array([214,214,216],np.float32); gold=np.array([206,166,86],np.float32)
+    img=blk*(1-s[...,None])+silv*s[...,None]; img=img*(1-g[...,None])+gold*g[...,None]
+    return img.clip(0,255).astype(np.uint8),corner_mask(H,W,dpi)
+def on_bg(img,mask,bg=(250,249,245)):
+    out=np.array(img,np.float32)*mask[...,None]+np.array(bg,np.float32)*(1-mask[...,None])
+    return Image.fromarray(out.clip(0,255).astype(np.uint8))
+if __name__=='__main__':
+    f,fm=front(); b,bm=back()
+    on_bg(f,fm).save('/home/claude/r348/out/sim_front.png'); on_bg(b,bm).save('/home/claude/r348/out/sim_back.png')
+    print(f.shape)
+
+# ===== sheet.py =====
+import sys, hashlib, subprocess
+sys.path.insert(0,'/home/claude/r348/build')
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from pp_brand import proof_header, proof_footer, CORAL
+O='/home/claude/r348/out/'; P=O+'PP-2026-1054_'
+BG=(250,249,245); INK=(32,30,30); MUTE=(110,104,98); LINE=(222,218,210)
+F='/usr/share/fonts/opentype/inter/'
+fB=ImageFont.truetype(F+'Inter-SemiBold.otf',46); fR=ImageFont.truetype(F+'Inter-Regular.otf',32)
+fL=ImageFont.truetype(F+'Inter-Medium.otf',30); fT=ImageFont.truetype(F+'Inter-Regular.otf',31); fS=ImageFont.truetype(F+'Inter-Regular.otf',26)
+fA=ImageFont.truetype(F+'Inter-SemiBold.otf',31)
+W=2400; L=120; R=W-L
+def shadow_paste(s,im,x,y):
+    sh=Image.new('L',(im.width+80,im.height+80),0); ImageDraw.Draw(sh).rounded_rectangle((40,50,40+im.width,50+im.height),radius=40,fill=110); sh=sh.filter(ImageFilter.GaussianBlur(20))
+    s.paste(Image.new('RGB',sh.size,(120,110,100)),(x-40,y-40),sh); s.paste(im,(x,y))
+front=Image.open(O+'sim_front.png').convert('RGB'); back=Image.open(O+'sim_back.png').convert('RGB')
+cw=1060; front_s=front.resize((cw,round(cw*front.height/front.width)),Image.LANCZOS); back_s=back.resize((cw,round(cw*back.height/back.width)),Image.LANCZOS)
+mock=Image.open('/home/claude/r348/in/metal-black.png').convert('RGB')
+mf=mock.crop((60,71,1185,744)); mbk=mock.crop((1245,71,2370,744))
+tw=470; th=lambda im: im.resize((tw,round(tw*im.height/im.width)),Image.LANCZOS)
+H=5200; s=Image.new('RGB',(W,H),BG); d=ImageDraw.Draw(s)
+y=proof_header(s,L,70,R,"PROOF v1  ·  PP-2026-1054","Ayden Arredondo  ·  Adame Garza  ·  25 black steel NFC cards  ·  3.37 × 2.13 in",fB,fR,logo_h=54)
+d=ImageDraw.Draw(s); d.line((L,y-10,R,y-10),fill=LINE,width=3); y+=30
+d.text((L,y),"FRONT  ·  black stainless steel, engraved",font=fL,fill=MUTE); d.text((L+cw+80,y),"BACK  ·  matte black, printed  ·  NFC chip inside",font=fL,fill=MUTE); y+=60
+shadow_paste(s,front_s,L,y); shadow_paste(s,back_s,L+cw+80,y); y+=front_s.height+40
+d=ImageDraw.Draw(s)
+d.text((L,y),"Production simulation at actual proportions. Silver = bare engraved steel, gold = gold fill.",font=fS,fill=MUTE)
+d.text((L+cw+80,y),"Silver and gold print on matte black. Tap here, or scan.",font=fS,fill=MUTE); y+=70
+d.line((L,y,R,y),fill=LINE,width=3); y+=45
+d.text((L,y),"YOUR MOCKUP  →  YOUR PROOF",font=fL,fill=MUTE); y+=60
+x=L+((R-L)-(4*tw+220))//2
+for a,b in ((mf,front),(mbk,back)):
+    A=th(a); B=th(b); s.paste(A,(x,y)); d.text((x+tw+14,y+A.height//2),"→",font=fB,fill=MUTE,anchor='lm'); s.paste(B,(x+tw+60,y))
+    x+=tw*2+60+100
+yy=y+max(th(mf).height,th(front).height)+16
+d.text((L,yy),"Same art, every word and position. Bank-card size adds a little black space top and bottom.",font=fS,fill=MUTE); y=yy+70
+d.line((L,y,R,y),fill=LINE,width=3); y+=45
+y0=y; d.text((L,y),"WHAT PRINTS HOW",font=fL,fill=MUTE); y+=60
+items=["Front: AG, the star and HTX TRIAL LAWYERS are laser\nengraved to bare silver steel. The swoosh, ADAME GARZA\nand the line are engraved and filled gold.",
+       "A hairline of black steel (0.18 mm) separates the gold\nfrom the silver letters so the gold fill stays crisp.\nYour website logo has the same outline.",
+       "Back: name, contact lines, icons and QR in silver;\nthe edge bar, title and short rule in gold.",
+       "NFC chip in the back, loaded with\nhtxtriallawyers.com/ayden?via=tap, tap-tested and\nshipped unlocked, so you can change the link any time.",
+       "QR rebuilt sharp from your mockup. It still opens\nhtxtriallawyers.com/ayden?via=qr (scan-tested here).\nThe tap icon is off the front: the chip reads from the back."]
+for n,t in enumerate(items,1):
+    d.text((L,y),str(n),font=fA,fill=CORAL); d.multiline_text((L+50,y),t,font=fT,fill=INK,spacing=10); y+=t.count('\n')*42+42+30
+bx=1330; by=y0
+d.rounded_rectangle((bx,by,R,by+620),radius=18,outline=LINE,width=3,fill=(255,255,255))
+d.text((bx+40,by+36),"THE BUILD",font=fL,fill=MUTE)
+spec=[("Quantity","25 cards"),("Size","3.37 × 2.13 in, rounded corners"),("Front","Black stainless steel, engraved"),("Finish","Bare silver + gold fill"),("Back","Matte black, silver + gold print"),("NFC","NTAG215 chip, your link, unlocked"),("QR","…/ayden?via=qr"),("Proof","v1 · nothing is made until you approve")]
+yy=by+100
+for k,v in spec:
+    d.text((bx+40,yy),k,font=fS,fill=MUTE); d.text((bx+270,yy),v,font=fT,fill=INK); yy+=62
+y=max(y,by+640)+20
+d.line((L,y,R,y),fill=LINE,width=3); y+=40
+d.text((L,y),"Review the proof. Reply with any changes and we'll revise. When you're happy, click Approve Proof on your order page,",font=fT,fill=INK); y+=44
+d.text((L,y),"or simply reply \"approved\". Nothing prints until you approve.",font=fT,fill=INK); y+=80
+proof_footer(s,L,y,fS); y+=60
+s=s.crop((0,0,W,y+20))
+s.save(P+'proof_v1.jpg',quality=90)
+print(s.size, hashlib.sha256(open(P+'proof_v1.jpg','rb').read()).hexdigest())
+
+# ===== key.py =====
+import sys, subprocess, hashlib
+sys.path.insert(0,'/home/claude/r348/build')
+from PIL import Image, ImageDraw, ImageFont
+from pp_brand import proof_header, proof_footer, CORAL
+O='/home/claude/r348/out/'; P=O+'PP-2026-1054_'
+BG=(250,249,245); INK=(32,30,30); MUTE=(110,104,98); LINE=(222,218,210); WARN=(176,90,30)
+F='/usr/share/fonts/opentype/inter/'
+fB=ImageFont.truetype(F+'Inter-SemiBold.otf',46); fR=ImageFont.truetype(F+'Inter-Regular.otf',30)
+fL=ImageFont.truetype(F+'Inter-Medium.otf',28); fT=ImageFont.truetype(F+'Inter-Regular.otf',28); fS=ImageFont.truetype(F+'Inter-Regular.otf',24)
+W=2400; L=120; R=W-L; H=3400
+s=Image.new('RGB',(W,H),BG); d=ImageDraw.Draw(s)
+y=proof_header(s,L,70,R,"PRODUCTION KEY v01  ·  PP-2026-1054","Approved proof version = v1 (pending)  ·  25  ·  CR80 3.37 × 2.13 in (85.60 × 53.98 mm)  ·  R3.18 corners",fB,fR,logo_h=54)
+d=ImageDraw.Draw(s); d.line((L,y-10,R,y-10),fill=LINE,width=3); y+=20
+spec=["Product: hybrid metal NFC card. FRONT = black stainless steel (black PVD/coated), laser engraved. BACK = matte black PVC layer bonded to the steel, carrying the NFC inlay, printed.",
+"FRONT_1 ENGRAVE-SILVER: AG letters, star, HTX TRIAL LAWYERS -> laser to bare bright steel (surface etch, no fill).",
+"FRONT_2 ENGRAVE-GOLDFILL: swoosh, ADAME GARZA, horizontal line (full width, runs off both edges) -> engrave deeper + gold colour fill, wipe clean.",
+"Keep-out between gold fill and silver letters = 0.18 mm black steel (built into the plates; same construction as the client's own logo). Do not close it.",
+"BACK_1 PRINT-SILVER: name, contact lines, icons, QR, TAP OR SCAN, small lockup -> metallic silver (ref PANTONE 877 C) or opaque silver; must be opaque on black.",
+"BACK_2 PRINT-GOLD: left edge bar (bleeds top/bottom/left), title, short rule -> metallic gold (ref PANTONE 871 C), match the front fill as closely as possible.",
+"NFC: NTAG215 on-metal (ferrite-shielded) inlay in the PVC back, centred behind the back panel; read from the BACK. Load https://www.htxtriallawyers.com/ayden?via=tap (NDEF URL), DO NOT LOCK (ship unlocked), tap-test every card with iPhone + Android.",
+"QR (static, printed): https://www.htxtriallawyers.com/ayden?via=qr · V5-H, 37 modules, module 0.485 mm, 17.96 mm square, reversed (silver on black), dot modules, AG centre (ECC H covers it). Scan-test printed cards.",
+"Bleed 1/16 in (1.59 mm) on every plate; CUT-CR80-R3.18 = trim + corner radius. All plates vector, K100, 0 fonts, 0 images. In-hand: no hard date. Priority: normal. Ship: Houston TX 77009 (residential), ground."]
+for t in spec:
+    lines=[]; cur=''
+    for w in t.split(' '):
+        if d.textlength(cur+' '+w,font=fT)>R-L-40: lines.append(cur); cur=w
+        else: cur=(cur+' '+w).strip()
+    lines.append(cur)
+    d.text((L,y),'•',font=fT,fill=CORAL); 
+    for ln in lines: d.text((L+30,y),ln,font=fT,fill=INK); y+=40
+    y+=12
+y+=10; d.text((L,y),"PAY-ATTENTION",font=fL,fill=WARN); y+=46
+pa=["Small print on the back: contact lines 5.8 pt, title 5.4 pt (wide tracked), TAP OR SCAN 5.4 pt, lockup HTX line ~4.5 pt cap. Client's own sizes; keep, print sharp.",
+"Gold-fill swoosh tapers to points at both ends (< 0.1 mm at the very tips). Client art; fill may not reach the last fraction of a mm. Do not thicken.",
+"Reversed QR in metallic silver: scan-test a printed card before the run (tested on the proof render, zbar, down to 120 dpi). If metallic silver hurts contrast, print the QR in opaque white instead (same file)."]
+for t in pa:
+    lines=[]; cur=''
+    for w in t.split(' '):
+        if d.textlength(cur+' '+w,font=fT)>R-L-40: lines.append(cur); cur=w
+        else: cur=(cur+' '+w).strip()
+    lines.append(cur)
+    d.text((L,y),'!',font=fT,fill=WARN)
+    for ln in lines: d.text((L+30,y),ln,font=fT,fill=INK); y+=40
+    y+=12
+y+=20; d.line((L,y,R,y),fill=LINE,width=3); y+=30
+d.text((L,y),"PLATES (K100 = engrave / ink area)",font=fL,fill=MUTE); y+=50
+names=['FRONT_1-ENGRAVE-SILVER-K100','FRONT_2-ENGRAVE-GOLDFILL-K100','BACK_1-PRINT-SILVER-K100','BACK_2-PRINT-GOLD-K100']
+tw=(R-L-60)//2
+for i,n in enumerate(names):
+    subprocess.run(['pdftoppm','-r','300','-gray','-singlefile','-png',P+n+'_v01.pdf','/tmp/_k'],check=True)
+    im=Image.open('/tmp/_k.png').convert('RGB'); im=im.resize((tw,round(tw*im.height/im.width)),Image.LANCZOS)
+    x=L+(i%2)*(tw+60); yy=y+(i//2)*(im.height+80)
+    s.paste(im,(x,yy)); d.rectangle((x-1,yy-1,x+im.width,yy+im.height),outline=LINE,width=2)
+    d.text((x,yy+im.height+10),f'PP-2026-1054_{n}_v01.pdf',font=fS,fill=MUTE)
+y=y+2*(im.height+80)+20
+proof_footer(s,L,y,fS); y+=60
+s=s.crop((0,0,W,y)); s.save(P+'production_key_v01.jpg',quality=90)
+p=Image.open(P+'proof_v1.jpg').convert('RGB')
+p.save(P+'Proof_v1.pdf',save_all=True,append_images=[s],resolution=300)
+print(s.size)
+
+# ===== fidelity.py =====
+import numpy as np
+from scipy import ndimage
+from sim import ras
+from common import *
+ms=np.load('m_silver.npy')>0.5; mg=np.load('m_gold.npy')>0.5
+dpi=600; pxmm=dpi/25.4
+def to_mock(a,side):
+    x0,y0=(FX0,FY0) if side=='F' else (BX0,BY0)
+    H,W=ms.shape; yy,xx=np.mgrid[0:H,0:W].astype(np.float32)
+    mmx=(xx-x0)*K; mmy=(yy-y0)*K+DY
+    return ndimage.map_coordinates(a,[mmy*pxmm,mmx*pxmm],order=1,mode='constant')>0.5
+def iou(a,b,box):
+    x0,y0,x1,y1=box; a=a[y0:y1,x0:x1]; b=b[y0:y1,x0:x1]; return (a&b).sum()/max(1,(a|b).sum())
+fs=to_mock(ras('FRONT_1-ENGRAVE-SILVER-K100',dpi),'F'); fg=to_mock(ras('FRONT_2-ENGRAVE-GOLDFILL-K100',dpi),'F')
+bs=to_mock(ras('BACK_1-PRINT-SILVER-K100',dpi),'B'); bgd=to_mock(ras('BACK_2-PRINT-GOLD-K100',dpi),'B')
+R={}
+R['front AG letters (silver)']=iou(fs,ms,(280,180,970,445))
+R['front swoosh (gold)']=iou(fg,mg,(280,180,970,445))
+R['front ADAME GARZA (gold)']=iou(fg,mg,(370,445,880,495))
+R['front HTX + star (silver)']=iou(fs,ms,(370,445,880,540))
+R['front gold line']=iou(fg,mg,(100,620,1150,655))
+R['back name+contact (silver)']=iou(bs,ms,(1370,215,1990,600))
+R['back title+rule (gold)']=iou(bgd,mg,(1370,280,1990,350))
+R['back QR (silver)']=iou(bs,ms,(2020,218,2266,462))
+R['back tap+lockup (silver)']=iou(bs,ms,(2020,470,2266,600))
+for k,v in R.items(): print(f'{k}: {v:.3f}')
+from PIL import Image
+def ov(a,b,box,name,sc=3):
+    x0,y0,x1,y1=box; v=np.zeros((y1-y0,x1-x0,3),np.uint8)
+    v[...,0]=b[y0:y1,x0:x1]*255; v[...,1]=a[y0:y1,x0:x1]*255
+    Image.fromarray(v).resize(((x1-x0)*sc,(y1-y0)*sc),Image.NEAREST).save(f'/home/claude/r348/out/ov_{name}.png')
+ov(fs|fg,ms|mg,(370,440,880,540),'front_text')
+ov(bs|bgd,ms|mg,(1370,215,1990,420),'back_top',2)
+ov(fs|fg,ms|mg,(280,180,970,445),'front_ag',2)

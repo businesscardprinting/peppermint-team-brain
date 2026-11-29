@@ -1,0 +1,860 @@
+[
+{
+"code": "101",
+"series": "metallic",
+"hex": "#D2B244",
+"name": "Chenhui 101"
+},
+{
+"code": "101-1",
+"series": "metallic",
+"hex": "#D2B83A",
+"name": "Chenhui 101-1"
+},
+{
+"code": "101-2",
+"series": "metallic",
+"hex": "#C7B53F",
+"name": "Chenhui 101-2"
+},
+{
+"code": "101-3",
+"series": "metallic",
+"hex": "#C1AC4B",
+"name": "Chenhui 101-3"
+},
+{
+"code": "113A",
+"series": "metallic",
+"hex": "#7F6D52",
+"name": "Chenhui 113A"
+},
+{
+"code": "113",
+"series": "metallic",
+"hex": "#857656",
+"name": "Chenhui 113"
+},
+{
+"code": "113-1",
+"series": "metallic",
+"hex": "#766751",
+"name": "Chenhui 113-1"
+},
+{
+"code": "113-2",
+"series": "metallic",
+"hex": "#8E8261",
+"name": "Chenhui 113-2"
+},
+{
+"code": "101-4",
+"series": "metallic",
+"hex": "#DCC73D",
+"name": "Chenhui 101-4"
+},
+{
+"code": "101-9",
+"series": "metallic",
+"hex": "#DBBF37",
+"name": "Chenhui 101-9"
+},
+{
+"code": "103",
+"series": "metallic",
+"hex": "#DFAC5D",
+"name": "Chenhui 103"
+},
+{
+"code": "103-1",
+"series": "metallic",
+"hex": "#DCBB5E",
+"name": "Chenhui 103-1"
+},
+{
+"code": "113-3",
+"series": "metallic",
+"hex": "#968962",
+"name": "Chenhui 113-3"
+},
+{
+"code": "113-6",
+"series": "metallic",
+"hex": "#EBD992",
+"name": "Chenhui 113-6"
+},
+{
+"code": "114",
+"series": "metallic",
+"hex": "#8B7F5F",
+"name": "Chenhui 114"
+},
+{
+"code": "118",
+"series": "metallic",
+"hex": "#90805B",
+"name": "Chenhui 118"
+},
+{
+"code": "103-10",
+"series": "metallic",
+"hex": "#EAD984",
+"name": "Chenhui 103-10"
+},
+{
+"code": "104",
+"series": "metallic",
+"hex": "#ECD17D",
+"name": "Chenhui 104"
+},
+{
+"code": "106",
+"series": "metallic",
+"hex": "#ECE16D",
+"name": "Chenhui 106"
+},
+{
+"code": "106-2",
+"series": "metallic",
+"hex": "#EBDE75",
+"name": "Chenhui 106-2"
+},
+{
+"code": "118-1",
+"series": "metallic",
+"hex": "#A48652",
+"name": "Chenhui 118-1"
+},
+{
+"code": "119",
+"series": "metallic",
+"hex": "#D8AD5B",
+"name": "Chenhui 119"
+},
+{
+"code": "181",
+"series": "metallic",
+"hex": "#97844E",
+"name": "Chenhui 181"
+},
+{
+"code": "183",
+"series": "metallic",
+"hex": "#93803F",
+"name": "Chenhui 183"
+},
+{
+"code": "106-3",
+"series": "metallic",
+"hex": "#EFE278",
+"name": "Chenhui 106-3"
+},
+{
+"code": "106-5",
+"series": "metallic",
+"hex": "#E2D26E",
+"name": "Chenhui 106-5"
+},
+{
+"code": "106-6",
+"series": "metallic",
+"hex": "#EFE676",
+"name": "Chenhui 106-6"
+},
+{
+"code": "107",
+"series": "metallic",
+"hex": "#E7C549",
+"name": "Chenhui 107"
+},
+{
+"code": "183-2",
+"series": "metallic",
+"hex": "#F0D47D",
+"name": "Chenhui 183-2"
+},
+{
+"code": "183-6",
+"series": "metallic",
+"hex": "#A38C4C",
+"name": "Chenhui 183-6"
+},
+{
+"code": "183-9",
+"series": "metallic",
+"hex": "#9E8A4B",
+"name": "Chenhui 183-9"
+},
+{
+"code": "183-10",
+"series": "metallic",
+"hex": "#AE9255",
+"name": "Chenhui 183-10"
+},
+{
+"code": "108",
+"series": "metallic",
+"hex": "#E5CF85",
+"name": "Chenhui 108"
+},
+{
+"code": "108-3",
+"series": "metallic",
+"hex": "#ECE0A8",
+"name": "Chenhui 108-3"
+},
+{
+"code": "109",
+"series": "metallic",
+"hex": "#E6D970",
+"name": "Chenhui 109"
+},
+{
+"code": "109-1",
+"series": "metallic",
+"hex": "#EADB73",
+"name": "Chenhui 109-1"
+},
+{
+"code": "189",
+"series": "metallic",
+"hex": "#EDDE75",
+"name": "Chenhui 189"
+},
+{
+"code": "197",
+"series": "metallic",
+"hex": "#B3A876",
+"name": "Chenhui 197"
+},
+{
+"code": "197-1",
+"series": "metallic",
+"hex": "#BAAF7B",
+"name": "Chenhui 197-1"
+},
+{
+"code": "120",
+"series": "metallic",
+"hex": "#E0E4E3",
+"name": "Chenhui 120"
+},
+{
+"code": "198",
+"series": "metallic",
+"hex": "#C4D558",
+"name": "Chenhui 198"
+},
+{
+"code": "198-2",
+"series": "metallic",
+"hex": "#F0EB65",
+"name": "Chenhui 198-2"
+},
+{
+"code": "115",
+"series": "metallic",
+"hex": "#B68132",
+"name": "Chenhui 115"
+},
+{
+"code": "115-1",
+"series": "metallic",
+"hex": "#BC7C3E",
+"name": "Chenhui 115-1"
+},
+{
+"code": "115-2",
+"series": "metallic",
+"hex": "#B47439",
+"name": "Chenhui 115-2"
+},
+{
+"code": "115-9",
+"series": "metallic",
+"hex": "#B7834A",
+"name": "Chenhui 115-9"
+},
+{
+"code": "133-1",
+"series": "metallic",
+"hex": "#874E4D",
+"name": "Chenhui 133-1"
+},
+{
+"code": "133-4",
+"series": "metallic",
+"hex": "#6B5A4F",
+"name": "Chenhui 133-4"
+},
+{
+"code": "194",
+"series": "metallic",
+"hex": "#A28066",
+"name": "Chenhui 194"
+},
+{
+"code": "137",
+"series": "metallic",
+"hex": "#7F5E74",
+"name": "Chenhui 137"
+},
+{
+"code": "116",
+"series": "metallic",
+"hex": "#F1AE41",
+"name": "Chenhui 116"
+},
+{
+"code": "116-9",
+"series": "metallic",
+"hex": "#B56F23",
+"name": "Chenhui 116-9"
+},
+{
+"code": "117",
+"series": "metallic",
+"hex": "#8C4922",
+"name": "Chenhui 117"
+},
+{
+"code": "117-1",
+"series": "metallic",
+"hex": "#F0B069",
+"name": "Chenhui 117-1"
+},
+{
+"code": "137-1",
+"series": "metallic",
+"hex": "#EC7EAC",
+"name": "Chenhui 137-1"
+},
+{
+"code": "137-2",
+"series": "metallic",
+"hex": "#DC98A6",
+"name": "Chenhui 137-2"
+},
+{
+"code": "137-5",
+"series": "metallic",
+"hex": "#AA3A64",
+"name": "Chenhui 137-5"
+},
+{
+"code": "137-7",
+"series": "metallic",
+"hex": "#CF4F68",
+"name": "Chenhui 137-7"
+},
+{
+"code": "117-2",
+"series": "metallic",
+"hex": "#A7743D",
+"name": "Chenhui 117-2"
+},
+{
+"code": "117-3",
+"series": "metallic",
+"hex": "#BC9D81",
+"name": "Chenhui 117-3"
+},
+{
+"code": "188",
+"series": "metallic",
+"hex": "#DA8C4A",
+"name": "Chenhui 188"
+},
+{
+"code": "199",
+"series": "metallic",
+"hex": "#975D35",
+"name": "Chenhui 199"
+},
+{
+"code": "139-3",
+"series": "metallic",
+"hex": "#B8466A",
+"name": "Chenhui 139-3"
+},
+{
+"code": "140",
+"series": "metallic",
+"hex": "#7CC38E",
+"name": "Chenhui 140"
+},
+{
+"code": "140-1",
+"series": "metallic",
+"hex": "#8BC67B",
+"name": "Chenhui 140-1"
+},
+{
+"code": "140-9",
+"series": "metallic",
+"hex": "#76C17E",
+"name": "Chenhui 140-9"
+},
+{
+"code": "130",
+"series": "metallic",
+"hex": "#8F2D22",
+"name": "Chenhui 130"
+},
+{
+"code": "130-1",
+"series": "metallic",
+"hex": "#832720",
+"name": "Chenhui 130-1"
+},
+{
+"code": "130-2",
+"series": "metallic",
+"hex": "#941F4B",
+"name": "Chenhui 130-2"
+},
+{
+"code": "130-4",
+"series": "metallic",
+"hex": "#731B2D",
+"name": "Chenhui 130-4"
+},
+{
+"code": "143",
+"series": "metallic",
+"hex": "#A0D3B4",
+"name": "Chenhui 143"
+},
+{
+"code": "144-1",
+"series": "metallic",
+"hex": "#86CFE6",
+"name": "Chenhui 144-1"
+},
+{
+"code": "145",
+"series": "metallic",
+"hex": "#84CBC1",
+"name": "Chenhui 145"
+},
+{
+"code": "146-1",
+"series": "metallic",
+"hex": "#59B97B",
+"name": "Chenhui 146-1"
+},
+{
+"code": "130-7",
+"series": "metallic",
+"hex": "#E75B4B",
+"name": "Chenhui 130-7"
+},
+{
+"code": "130-9",
+"series": "metallic",
+"hex": "#CF5045",
+"name": "Chenhui 130-9"
+},
+{
+"code": "130-10",
+"series": "metallic",
+"hex": "#7A1B3D",
+"name": "Chenhui 130-10"
+},
+{
+"code": "131-10",
+"series": "metallic",
+"hex": "#A63B24",
+"name": "Chenhui 131-10"
+},
+{
+"code": "150",
+"series": "metallic",
+"hex": "#4D4499",
+"name": "Chenhui 150"
+},
+{
+"code": "150-1",
+"series": "metallic",
+"hex": "#2E4399",
+"name": "Chenhui 150-1"
+},
+{
+"code": "151",
+"series": "metallic",
+"hex": "#48B1DB",
+"name": "Chenhui 151"
+},
+{
+"code": "151-1",
+"series": "metallic",
+"hex": "#5CB2DB",
+"name": "Chenhui 151-1"
+},
+{
+"code": "172M",
+"series": "matte",
+"hex": "#DBC88D",
+"name": "Chenhui 172M"
+},
+{
+"code": "172-1M",
+"series": "matte",
+"hex": "#D9BA78",
+"name": "Chenhui 172-1M"
+},
+{
+"code": "172-4M",
+"series": "matte",
+"hex": "#AE9B6C",
+"name": "Chenhui 172-4M"
+},
+{
+"code": "172-5M",
+"series": "matte",
+"hex": "#9F8F6F",
+"name": "Chenhui 172-5M"
+},
+{
+"code": "178M",
+"series": "matte",
+"hex": "#D8C681",
+"name": "Chenhui 178M"
+},
+{
+"code": "178-5M",
+"series": "matte",
+"hex": "#E3D9A1",
+"name": "Chenhui 178-5M"
+},
+{
+"code": "179M",
+"series": "matte",
+"hex": "#DFCA95",
+"name": "Chenhui 179M"
+},
+{
+"code": "179-1M",
+"series": "matte",
+"hex": "#E6CC8C",
+"name": "Chenhui 179-1M"
+},
+{
+"code": "172-7M",
+"series": "matte",
+"hex": "#D5BD75",
+"name": "Chenhui 172-7M"
+},
+{
+"code": "172-9M",
+"series": "matte",
+"hex": "#BDAC6C",
+"name": "Chenhui 172-9M"
+},
+{
+"code": "174M",
+"series": "matte",
+"hex": "#AF925E",
+"name": "Chenhui 174M"
+},
+{
+"code": "174-7M",
+"series": "matte",
+"hex": "#B7AE8A",
+"name": "Chenhui 174-7M"
+},
+{
+"code": "121M",
+"series": "matte",
+"hex": "#E6EEF1",
+"name": "Chenhui 121M"
+},
+{
+"code": "122M",
+"series": "matte",
+"hex": "#CDCFD4",
+"name": "Chenhui 122M"
+},
+{
+"code": "123M",
+"series": "matte",
+"hex": "#E1E9EC",
+"name": "Chenhui 123M"
+},
+{
+"code": "124M",
+"series": "matte",
+"hex": "#D4D5D7",
+"name": "Chenhui 124M"
+},
+{
+"code": "175M",
+"series": "matte",
+"hex": "#C9B377",
+"name": "Chenhui 175M"
+},
+{
+"code": "176-2M",
+"series": "matte",
+"hex": "#988A6C",
+"name": "Chenhui 176-2M"
+},
+{
+"code": "177M",
+"series": "matte",
+"hex": "#D8BC8F",
+"name": "Chenhui 177M"
+},
+{
+"code": "177-1M",
+"series": "matte",
+"hex": "#D0CEC4",
+"name": "Chenhui 177-1M"
+},
+{
+"code": "171-1M",
+"series": "matte",
+"hex": "#DDCD98",
+"name": "Chenhui 171-1M"
+},
+{
+"code": "171M",
+"series": "matte",
+"hex": "#EDD893",
+"name": "Chenhui 171M"
+},
+{
+"code": "137-3M",
+"series": "matte",
+"hex": "#DF677B",
+"name": "Chenhui 137-3M"
+},
+{
+"code": "139M",
+"series": "matte",
+"hex": "#EB75A8",
+"name": "Chenhui 139M"
+},
+{
+"code": "139-1M",
+"series": "matte",
+"hex": "#D86A5B",
+"name": "Chenhui 139-1M"
+},
+{
+"code": "139-2M",
+"series": "matte",
+"hex": "#C66C6A",
+"name": "Chenhui 139-2M"
+},
+{
+"code": "139-12M",
+"series": "matte",
+"hex": "#B36B65",
+"name": "Chenhui 139-12M"
+},
+{
+"code": "139-15M",
+"series": "matte",
+"hex": "#D24F72",
+"name": "Chenhui 139-15M"
+},
+{
+"code": "143-1M",
+"series": "matte",
+"hex": "#C2E3D9",
+"name": "Chenhui 143-1M"
+},
+{
+"code": "143-2M",
+"series": "matte",
+"hex": "#E9F4EE",
+"name": "Chenhui 143-2M"
+},
+{
+"code": "139-5M",
+"series": "matte",
+"hex": "#F0895C",
+"name": "Chenhui 139-5M"
+},
+{
+"code": "139-6M",
+"series": "matte",
+"hex": "#BE6568",
+"name": "Chenhui 139-6M"
+},
+{
+"code": "139-7M",
+"series": "matte",
+"hex": "#8F5050",
+"name": "Chenhui 139-7M"
+},
+{
+"code": "139-11M",
+"series": "matte",
+"hex": "#BF5748",
+"name": "Chenhui 139-11M"
+},
+{
+"code": "143-3M",
+"series": "matte",
+"hex": "#E8F0BC",
+"name": "Chenhui 143-3M"
+},
+{
+"code": "143-4M",
+"series": "matte",
+"hex": "#8CCA98",
+"name": "Chenhui 143-4M"
+},
+{
+"code": "157M",
+"series": "matte",
+"hex": "#B785B8",
+"name": "Chenhui 157M"
+},
+{
+"code": "157-1M",
+"series": "matte",
+"hex": "#7E479A",
+"name": "Chenhui 157-1M"
+},
+{
+"code": "157-2M",
+"series": "matte",
+"hex": "#7CCCE7",
+"name": "Chenhui 157-2M"
+},
+{
+"code": "157-7M",
+"series": "matte",
+"hex": "#754899",
+"name": "Chenhui 157-7M"
+},
+{
+"code": "158-1M",
+"series": "matte",
+"hex": "#AEDDE3",
+"name": "Chenhui 158-1M"
+},
+{
+"code": "160-1M",
+"series": "matte",
+"hex": "#4E516C",
+"name": "Chenhui 160-1M"
+},
+{
+"code": "P94",
+"series": "pigment",
+"hex": "#5B8478",
+"name": "Chenhui P94"
+},
+{
+"code": "P95",
+"series": "pigment",
+"hex": "#64657A",
+"name": "Chenhui P95"
+},
+{
+"code": "P96",
+"series": "pigment",
+"hex": "#52535C",
+"name": "Chenhui P96"
+},
+{
+"code": "P92",
+"series": "pigment",
+"hex": "#E3DFD3",
+"name": "Chenhui P92"
+},
+{
+"code": "P93",
+"series": "pigment",
+"hex": "#905757",
+"name": "Chenhui P93"
+},
+{
+"code": "PY96M-1",
+"series": "pigment",
+"hex": "#11110F",
+"name": "Chenhui PY96M-1"
+},
+{
+"code": "PY96M",
+"series": "pigment",
+"hex": "#10171E",
+"name": "Chenhui PY96M"
+},
+{
+"code": "P82-2",
+"series": "pigment",
+"hex": "#BFBDAB",
+"name": "Chenhui P82-2"
+},
+{
+"code": "P82-3",
+"series": "pigment",
+"hex": "#D0CCB3",
+"name": "Chenhui P82-3"
+},
+{
+"code": "P83-1",
+"series": "pigment",
+"hex": "#CF9B8E",
+"name": "Chenhui P83-1"
+},
+{
+"code": "P83-2",
+"series": "pigment",
+"hex": "#E5C5BA",
+"name": "Chenhui P83-2"
+},
+{
+"code": "P85-2",
+"series": "pigment",
+"hex": "#99D6E9",
+"name": "Chenhui P85-2"
+},
+{
+"code": "P85-3",
+"series": "pigment",
+"hex": "#C3D5E4",
+"name": "Chenhui P85-3"
+},
+{
+"code": "P83-3",
+"series": "pigment",
+"hex": "#EDB1C4",
+"name": "Chenhui P83-3"
+},
+{
+"code": "P84-1",
+"series": "pigment",
+"hex": "#B3D5CE",
+"name": "Chenhui P84-1"
+},
+{
+"code": "P84-2",
+"series": "pigment",
+"hex": "#CEE2D7",
+"name": "Chenhui P84-2"
+},
+{
+"code": "P85-1",
+"series": "pigment",
+"hex": "#AAD2DE",
+"name": "Chenhui P85-1"
+},
+{
+"code": "P81",
+"series": "pigment",
+"hex": "#C5B796",
+"name": "Chenhui P81"
+},
+{
+"code": "P82-1",
+"series": "pigment",
+"hex": "#D8D2C5",
+"name": "Chenhui P82-1"
+}
+]

@@ -1,0 +1,208 @@
+# PP-2026-1165 Escapade · proof v5 card build (Plate Room, 23 Nov 2026)
+# Inputs (same dir): card2x.png (v4 card from the v4 proof, guides inpainted, 2x Lanczos),
+#   bg2x.png (v4 background with all type erased, content-aware), inkmask.npy (1x ink mask).
+# Changes (Karen, 20 Nov): 1) less sand, more water  2) all but tagline down
+#   3) contact block: tighter line + letter spacing  4) tagline up to match the new top spacing.
+import numpy as np, cv2, json
+from PIL import Image, ImageDraw, ImageFont
+
+S = 2                       # working scale (2x the 1050x600 proof card)
+W, H = 1050 * S, 600 * S
+card = np.array(Image.open('card2x.png').convert('RGB')).astype(np.float32)
+bg = np.array(Image.open('bg2x.png').convert('RGB')).astype(np.float32)
+ink1 = np.load('inkmask.npy')
+NAVY = np.array([13, 22, 52], np.float32)
+
+# ---- alpha matte of the navy art against the clean background -------------
+d = bg - NAVY
+alpha = ((bg - card) * d).sum(2) / np.maximum((d * d).sum(2), 1)
+alpha = np.clip(alpha, 0, 1)
+inkzone = cv2.dilate(cv2.resize(ink1, (W, H), interpolation=cv2.INTER_NEAREST), np.ones((9, 9), np.uint8)) > 0
+alpha[~inkzone] = 0
+alpha[alpha < 0.06] = 0
+
+def box(x0, y0, x1, y1):  # 1x coords -> 2x slices
+    return slice(y0 * S, y1 * S), slice(x0 * S, x1 * S)
+
+# element groups (1x card coords)
+G = {
+    'logo': (275, 50, 775, 150), 'name': (275, 155, 775, 228), 'sub': (282, 238, 768, 268),
+    'rule': (125, 277, 922, 292), 'icons_div': (125, 314, 925, 416), 'tag': (50, 508, 1002, 545),
+}
+DY_TOP = 16      # px (1x) down for everything except the tagline  (~1.4 mm)
+DY_TAG = -11     # px (1x) up for the tagline, so its bottom margin matches the new top margin
+BG_SCALE = 1.08  # zoom the sea from the top edge: shoreline moves ~38 px (1x) down, sand band ~30% smaller
+
+# ---- 1) background: more water, less sand ---------------------------------
+bgi = Image.fromarray(bg.astype(np.uint8))
+nw, nh = int(W * BG_SCALE), int(H * BG_SCALE)
+bgz = bgi.resize((nw, nh), Image.LANCZOS)
+ox = (nw - W) // 2
+bgz = np.array(bgz.crop((ox, 0, ox + W, H))).astype(np.float32)
+
+# ---- 2/4) move art layers ----------------------------------------------------
+out_alpha = np.zeros((H, W), np.float32)
+
+def paste(alpha_src, x0, y0, x1, y1, dy):
+    ys, xs = box(x0, y0, x1, y1)
+    a = alpha_src[ys, xs]
+    ty = ys.start + dy * S
+    out_alpha[ty:ty + a.shape[0], xs] = np.maximum(out_alpha[ty:ty + a.shape[0], xs], a)
+
+for k in ('logo', 'name', 'sub', 'rule'):
+    paste(alpha, *G[k], DY_TOP)
+paste(alpha, *G['tag'], DY_TAG)
+
+# ---- 3) contact block: icons + divider kept, text re-set with tighter tracking
+ci = G['icons_div']
+ys, xs = box(*ci)
+a_c = alpha[ys, xs].copy()
+# keep icons and divider from the raster: icon columns 128-162 and 608-644, divider 568-580 (1x)
+keep = np.zeros_like(a_c)
+for x0, x1 in ((128, 164), (606, 646), (567, 581)):
+    keep[:, (x0 - ci[0]) * S:(x1 - ci[0]) * S] = 1
+a_icons = a_c * keep
+# rows: v4 centres at y=340 and 393 (1x). New spacing 47 (was 53): rows to 343 / 390.
+ROW_SHIFT = {340: +3, 393: -3}
+icon_layer = np.zeros_like(a_c)
+for yc, sh in ROW_SHIFT.items():
+    r0, r1 = (yc - 22 - ci[1]) * S, (yc + 22 - ci[1]) * S
+    seg = a_icons[r0:r1]
+    icon_layer[r0 + sh * S:r1 + sh * S] = np.maximum(icon_layer[r0 + sh * S:r1 + sh * S], seg)
+# divider spans both rows: shorten by the same 6 px (3 each end)
+dv0, dv1 = (567 - ci[0]) * S, (581 - ci[0]) * S
+col = a_icons[:, dv0:dv1].copy(); icon_layer[:, dv0:dv1] = 0
+rows = np.where(col.max(1) > 0.3)[0]
+if len(rows):
+    t, b = rows.min(), rows.max()
+    seg = col[t:b + 1]
+    newh = seg.shape[0] - 6 * S
+    seg2 = cv2.resize(seg, (seg.shape[1], newh), interpolation=cv2.INTER_AREA)
+    icon_layer[t + 3 * S:t + 3 * S + newh, dv0:dv1] = seg2
+# tighter tracking makes the right column end short of the rule end (v4 alignment rule, 14 Nov):
+# shift the right column right so it still ends at the rule end; re-centre the divider in the gap.
+RIGHT_DX, DIV_DX = 15, -4
+r0c, r1c = (604 - ci[0]) * S, (648 - ci[0]) * S
+seg = icon_layer[:, r0c:r1c].copy(); icon_layer[:, r0c:r1c] = 0
+icon_layer[:, r0c + RIGHT_DX * S:r1c + RIGHT_DX * S] = seg
+seg = icon_layer[:, dv0:dv1].copy(); icon_layer[:, dv0:dv1] = 0
+icon_layer[:, dv0 + DIV_DX * S:dv1 + DIV_DX * S] = seg
+ty = ys.start + DY_TOP * S
+out_alpha[ty:ty + icon_layer.shape[0], xs] = np.maximum(out_alpha[ty:ty + icon_layer.shape[0], xs], icon_layer)
+
+# text: Montserrat Medium, size fitted to the v4 cap height, tracking -2.5% (was 0)
+FONT = '/usr/share/fonts/truetype/google-fonts/ofl/montserrat/Montserrat[wght].ttf'
+LINES = [('[phone removed]', 176, 340), ('SailonEscapade@gmail.com', 176, 393),
+         ('SailonEscapade.com', 656, 340), ('@SailonEscapade', 655, 393)]  # measured v4 ink starts (1x)
+# measure v4: width of the email line ink at 1x
+def ink_width(x0, x1, yc):
+    seg = ink1[yc - 14:yc + 14, x0:x1]
+    cols = np.where(seg.max(0) > 0)[0]
+    return cols.min() + x0, cols.max() + x0
+e0, e1 = ink_width(174, 545, 393)
+target_w = (e1 - e0) * S
+
+def font(sz):
+    f = ImageFont.truetype(FONT, sz)
+    try: f.set_variation_by_axes([500])
+    except Exception: pass
+    return f
+
+def draw_tracked(draw, x, ybase, text, f, track):
+    for ch in text:
+        draw.text((x, ybase), ch, font=f, fill=255, anchor='ls')
+        x += f.getlength(ch) + track
+    return x
+
+def tracked_width(text, f, track):
+    return sum(f.getlength(c) for c in text) + track * (len(text) - 1)
+
+# fit size with v4 tracking 0 to the measured email width
+sz = 10
+while tracked_width(LINES[1][0], font(sz + 1), 0) <= target_w: sz += 1
+f = font(sz)
+TRACK = -0.025 * sz
+txt = Image.new('L', (W, H), 0); dr = ImageDraw.Draw(txt)
+fit = {'font_px_2x': sz, 'pt': round(sz / S / 288.6 * 72, 2), 'track_em': -0.025, 'measured_v4_email_w_1x': int(e1 - e0)}
+# baseline: v4 rows have x-height centred on yc; cap baseline ~ yc + 0.36*cap
+asc = f.getbbox('H', anchor='ls')
+cap = -asc[1]
+for text, x, yc in LINES:
+    sh = ROW_SHIFT[yc]
+    x_start = (x + (RIGHT_DX if x > 600 else 0)) * S - f.getbbox(text[0], anchor='ls')[0]
+    ybase = (yc + sh + DY_TOP) * S + cap / 2
+    draw_tracked(dr, x_start, ybase, text, f, TRACK)
+out_alpha = np.maximum(out_alpha, np.array(txt).astype(np.float32) / 255)
+
+# ---- composite ------------------------------------------------------------------
+A = out_alpha[..., None]
+comp = bgz * (1 - A) + NAVY * A
+Image.fromarray(np.clip(comp, 0, 255).astype(np.uint8)).save('v5_card2x.png')
+json.dump({'fit': fit, 'DY_TOP': DY_TOP, 'DY_TAG': DY_TAG, 'BG_SCALE': BG_SCALE, 'row_spacing_1x': [53, 47]},
+          open('v5_build.json', 'w'), indent=1)
+print(fit)
+# Proof sheet v5 for PP-2026-1165 (same layout as the v4 sheet; Peppermint logo lifted from the v4 sheet header)
+from PIL import Image, ImageDraw, ImageFont
+import numpy as np, img2pdf, hashlib
+
+v4 = Image.open('../dl/esc_v4proof.png').convert('RGB')
+S = v4.copy()
+d = ImageDraw.Draw(S)
+BG = tuple(int(v) for v in np.array(v4)[600, 1140])
+INK = (24, 24, 27); MUTE = (110, 110, 110); RED = (205, 55, 55); GRN = (60, 160, 90)
+IF = '/usr/share/fonts/opentype/inter/Inter-%s.otf'
+f = lambda w, s: ImageFont.truetype(IF % w, s)
+
+# wipe the v4 texts (keep header bar, big logo, footer)
+d.rectangle([60, 205, 1790, 345], fill=BG)
+d.rectangle([1140, 372, 1790, 1100], fill=BG)
+d.text((68, 229), 'ESCAPADE · 20 PT FROSTED PLASTIC · FULL COLOUR, NO WHITE INK · DIGITAL PROOF v5', font=f('SemiBold', 22), fill=MUTE, anchor='lm')
+d.text((68, 280), 'More sea, more room for the logo', font=f('Bold', 40), fill=INK, anchor='lm')
+d.text((68, 327), '3.5 × 2 in · 20 pt frosted plastic · full colour, no white ink · rounded corners', font=f('Regular', 23), fill=MUTE, anchor='lm')
+
+# card + guides
+card = Image.open('v5_card2x.png').convert('RGB').resize((1050, 600), Image.LANCZOS)
+S.paste(card, (67, 372))
+d.rectangle([67 + 21, 372 + 18, 67 + 1030, 372 + 583], outline=RED, width=2)
+d.rectangle([67 + 55, 372 + 54, 67 + 996, 372 + 546], outline=GRN, width=1)
+
+x, y = 1170, 408
+d.text((x, y), 'What changed from v4', font=f('Bold', 29), fill=INK, anchor='lm'); y += 30
+items = [
+    'Logo, name and contact lines moved down about 1.4\u00a0mm, so the logo has more sea above it.',
+    'More water, less sand: the sea reaches further down and the sand strip is about a third smaller.',
+    'Contact lines sit closer together, with slightly tighter letter spacing. They still start and end with the line under LUXURY CREWED CATAMARAN; divider centred.',
+    'Bottom tagline moved up about 1\u00a0mm to match the new space at the top.',
+    "Wording, website and phone (Bill's cell) unchanged.",
+    'Frosted plastic prints lighter than a screen, so the colours stay deepened.',
+]
+F = f('Regular', 23)
+def wrap(t, w):
+    out, cur = [], ''
+    for word in t.split():
+        test = (cur + ' ' + word).strip()
+        if d.textlength(test, font=F) <= w: cur = test
+        else: out.append(cur); cur = word
+    out.append(cur); return out
+for it in items:
+    for ln in wrap(it, 590):
+        y += 30; d.text((x, y), ln, font=F, fill=INK, anchor='lm')
+    y += 10
+y += 34
+d.line([x, y, x + 26, y], fill=RED, width=4); d.text((x + 38, y), 'Trim line: the card edge', font=F, fill=INK, anchor='lm'); y += 36
+d.line([x, y, x + 26, y], fill=GRN, width=4); d.text((x + 38, y), 'Safe zone: all text stays inside', font=F, fill=INK, anchor='lm'); y += 48
+for ln in ('Please check every letter and number', 'before you approve.'):
+    d.text((x, y), ln, font=f('Regular', 21), fill=MUTE, anchor='lm'); y += 28
+
+S.save('Escapade_proof_v5_20pt.png')
+S.save('Escapade_proof_v5_20pt.jpg', quality=92)
+open('Escapade_proof_v5_20pt.pdf', 'wb').write(img2pdf.convert(['Escapade_proof_v5_20pt.jpg'], dpi=200))
+
+# staff comparison v4 | v5
+v4c = Image.open('v4card_clean.png').convert('RGB')
+C = Image.new('RGB', (2160, 700), (245, 245, 242)); dc = ImageDraw.Draw(C)
+C.paste(v4c, (20, 70)); C.paste(card, (1090, 70))
+dc.text((20, 35), 'v4 (sent 20 Nov)', font=f('Bold', 30), fill=INK, anchor='lm')
+dc.text((1090, 35), 'v5 (internal draft, 23 Nov)', font=f('Bold', 30), fill=INK, anchor='lm')
+C.save('PP-2026-1165_v4-vs-v5.png')
+print(hashlib.sha256(open('Escapade_proof_v5_20pt.png', 'rb').read()).hexdigest()[:12], y)

@@ -1,0 +1,290 @@
+# ===== PP-2026-1089 v02 build (run 361 RV2). Files: mono.py, build_v02.py, pressman_v02.py, sheet_v02.py. Inputs: in/img-001.png (alpha of her v6 mark, xref 3+smask 4 of SR_Business_Card_v6.pdf), src/v6.pdf, fonts from github google/fonts (Jura, Marcellus, Montserrat; variable -> static via fontTools instancer), build/logo_dark.svg = claude/brand/peppermint-logo-dark.svg. Option A/C plates: set OPT key B's values to A or C and rerun as v03. v01 script history: run 359 (same path, superseded).
+
+# ===== mono.py
+"""PP-2026-1089 v02 monogram: her v6 SR (alpha silhouette), R-tail curl + ball terminal removed (her 12 Nov ask), tail ends in a tapered point along its own curve."""
+import numpy as np, subprocess
+from PIL import Image, ImageDraw, ImageFilter
+S=4
+a=Image.open('in/img-001.png').split()[3]
+big=a.resize((1024*S,1024*S),Image.BICUBIC).filter(ImageFilter.GaussianBlur(1.6))
+m=np.asarray(big)>128
+orig=m.copy()
+H,W=m.shape; yy,xx=np.mgrid[0:H,0:W]
+# erase curl + ball (original coords x>=830 & y<795) and everything right of x=903
+m[(xx>=830*S)&(yy<795*S)]=False
+m[xx>=957*S]=False
+# tapered tip following the tail's own centreline, measured on her silhouette at 4x
+cols=np.arange(880*S,957*S)
+cen=[];hws=[]
+for x in cols:
+    ys=np.where(orig[780*S:870*S,x])[0]+780*S
+    # lowest run (tail), ignore curl above
+    runs=np.split(ys,np.where(np.diff(ys)>1)[0]+1); r=runs[-1]
+    cen.append((r[0]+r[-1])/2); hws.append((r[-1]-r[0])/2)
+cen=np.array(cen,float); hws=np.array(hws,float)
+from scipy.ndimage import gaussian_filter1d
+cen=gaussian_filter1d(cen,6)
+xs=cols.astype(float); d=np.gradient(cen,xs)
+nx,ny=-d/np.sqrt(1+d*d),1/np.sqrt(1+d*d)
+xstart=900*S; tip=956*S
+t=np.clip((xs-xstart)/(tip-xstart),0,1)
+h0=hws[np.searchsorted(cols,xstart)]
+hw=np.where(xs<xstart,hws,h0*(1-t)**0.8)
+top=[(x+a*h,c+b*h) for x,c,a,b,h in zip(xs,cen,nx,ny,hw)]
+bot=[(x-a*h,c-b*h) for x,c,a,b,h in zip(xs,cen,nx,ny,hw)]
+m[(xx>=880*S)&(yy>=780*S)&(yy<870*S)]=False
+im=Image.fromarray((m*255).astype(np.uint8)); ImageDraw.Draw(im).polygon(top+bot[::-1],fill=255)
+im=im.filter(ImageFilter.GaussianBlur(1.2)); m=np.asarray(im)>128
+np.save('build/mono_v02_mask.npy',m)
+Image.fromarray(np.where(m,0,255).astype(np.uint8)).convert('1').save('build/mono_v02.pbm')
+Image.fromarray(np.where(orig,0,255).astype(np.uint8)).convert('1').save('build/mono_v01src.pbm')
+for b,o in (('pdf','build/mono_v02.pdf'),('svg','build/mono_v02.svg')):
+    subprocess.run(['potrace','-b',b,'-a','1.1','-O','0.4','-t','8','-W','104pt','-H','104pt','-M','0','-o',o,'build/mono_v02.pbm'],check=True)
+# previews
+pv=Image.fromarray(np.where(m,0,255).astype(np.uint8)).resize((1024,1024),Image.LANCZOS); pv.save('build/mono_v02_prev.png')
+pv.crop((700,600,1024,900)).resize((648,600)).save('build/mono_v02_tail.png')
+inter=(m&orig).sum(); uni=(m|orig).sum(); print('IoU vs her silhouette',round(inter/uni,4))
+
+# ===== build_v02.py
+#!/usr/bin/env python3
+"""PP-2026-1089 Shannon Hahn @ S&R: proof v2 + plates v02 (run 361 fork RV2).
+Her 12 Nov 13:16 asks: R tail without the ball/curl (like her photo), company name bigger (logo smaller), no box around her name,
+font options front+back. Monogram = her v6 silhouette with the R-tail curl + ball removed, tail tapered on its own curve (mono.py).
+Options: A Jura (her file), B Marcellus (our pick: flared serif capitals echo the SR and hold in foil; Cinzel tested, hairlines 0.04 mm too fine for foil), C Montserrat. Plates v02 = B; A/C plates built too (not registered).
+"""
+import re, json, os, numpy as np, pymupdf
+from fontTools.ttLib import TTFont
+from fontTools.pens.basePen import BasePen
+B=4.5; TW,TH=252.0,144.0; PW,PH=TW+2*B,TH+2*B; ON='PP-2026-1089'; OUT='out'
+class ShapePen(BasePen):
+    def __init__(s, gs, sh, ox, oy, k): super().__init__(gs); s.sh=sh; s.ox=ox; s.oy=oy; s.k=k; s.cur=None; s.start=None
+    def T(s,p): return pymupdf.Point(s.ox+p[0]*s.k, s.oy-p[1]*s.k)
+    def _moveTo(s,p): s.cur=s.T(p); s.start=s.cur
+    def _lineTo(s,p): b=s.T(p); s.sh.draw_line(s.cur,b); s.cur=b
+    def _curveToOne(s,p1,p2,p3): b=s.T(p3); s.sh.draw_bezier(s.cur,s.T(p1),s.T(p2),b); s.cur=b
+    def _qCurveToOne(s,p1,p2):
+        a=s.cur; c=s.T(p1); e=s.T(p2); s.sh.draw_bezier(a,a+(c-a)*(2/3),e+(c-e)*(2/3),e); s.cur=e
+    def _closePath(s):
+        if s.cur is not None and (abs(s.cur.x-s.start.x)>1e-6 or abs(s.cur.y-s.start.y)>1e-6): s.sh.draw_line(s.cur,s.start)
+        s.cur=s.start
+_F={}
+def F(n):
+    if n not in _F: _F[n]=TTFont(f'fonts/{n}.ttf')
+    return _F[n]
+def adv(font,ch,size):
+    f=F(font); g=f.getBestCmap()[ord(ch)]; return f['hmtx'][g][0]*size/f['head'].unitsPerEm
+def width(font,s,size,tr): return sum(adv(font,c,size) for c in s)+tr*(len(s)-1)
+def draw(page,font,s,size,cx,base,tr=0,col=(0,0,0,1)):
+    f=F(font); cm=f.getBestCmap(); gs=f.getGlyphSet(); upm=f['head'].unitsPerEm
+    sh=page.new_shape(); x=cx-width(font,s,size,tr)/2
+    for c in s:
+        if c!=' ': gs[cm[ord(c)]].draw(ShapePen(gs,sh,x+B,base+B,size/upm))
+        x+=adv(font,c,size)+tr
+    sh.finish(color=None,fill=col,even_odd=False,closePath=False); sh.commit()
+def capH(font,size):
+    f=F(font); return f['OS/2'].sCapHeight*size/f['head'].unitsPerEm
+def fit(font,s,size,tr_em,maxw):
+    while width(font,s,size,tr_em*size)>maxw: size-=0.1
+    return round(size,2)
+COMPANY='S&R BUSINESS SOLUTIONS, INC.'
+BACK=dict(name='SHANNON HAHN',co='S&R Business Solutions, Inc.',l1='[phone removed]   ·   shannon.srbs@icloud.com',l2='6275 W Plano Pkwy Suite 501   ·   Plano, TX 75093')
+OPT={
+ 'A':dict(label='Jura, from your file',front='Jura-400',ftr=0.30,name='Jura-500',ntr=0.24,co='Jura-400',det='Jura-400'),
+ 'B':dict(label='Marcellus, our pick',front='Marcellus-400',ftr=0.22,name='Marcellus-400',ntr=0.20,co='Marcellus-400',det='Marcellus-400'),
+ 'C':dict(label='Montserrat',front='Montserrat-500',ftr=0.26,name='Montserrat-500',ntr=0.22,co='Montserrat-400',det='Montserrat-400'),
+}
+MONO_SCALE=0.86; BOX=104*MONO_SCALE
+def boxes(doc,title):
+    for pg in doc: pg.set_trimbox(pymupdf.Rect(B,B,B+TW,B+TH)); pg.set_bleedbox(pg.mediabox)
+    doc.set_metadata({'title':title,'author':'Peppermint Prepress','creator':'pp 1089 build v02'})
+def to_k100(doc):
+    for x in range(1,doc.xref_length()):
+        if not doc.xref_is_stream(x): continue
+        try: st=doc.xref_stream(x)
+        except Exception: continue
+        if not st: continue
+        t=st.decode('latin1'); t2=re.sub(r'(?<![\d.])0 0 0 rg\b','0 0 0 1 k',t); t2=re.sub(r'(?<![\d.])0 g\b','0 0 0 1 k',t2)
+        if t2!=t: doc.update_stream(x,t2.encode('latin1'))
+def build(k,ver):
+    o=OPT[k]; lay={}
+    # FRONT: monogram ink (in 1024 px box: x 118-978, y 148-850) centred; company line below
+    ink_x0,ink_x1,ink_y0,ink_y1=118/1024,978/1024,148/1024,850/1024
+    fs=fit(o['front'],COMPANY,10.5,o['ftr'],196); ch=capH(o['front'],fs)
+    inkh=(ink_y1-ink_y0)*BOX; gap=15.0; grp=inkh+gap+ch; top=(TH-grp)/2-2
+    bx=TW/2-((ink_x0+ink_x1)/2)*BOX; by=top-ink_y0*BOX
+    d=pymupdf.open(); p=d.new_page(width=PW,height=PH)
+    p.show_pdf_page(pymupdf.Rect(bx+B,by+B,bx+BOX+B,by+BOX+B),pymupdf.open('build/mono_v02.pdf'),0)
+    base=top+inkh+gap+ch; draw(p,o['front'],COMPANY,fs,TW/2,base,tr=o['ftr']*fs)
+    to_k100(d); boxes(d,f'{ON} FRONT_1 HF-CH-171M gold foil K100 {ver} option {k}')
+    fn=f'{OUT}/{ON}_FRONT_1-HF-CH-171M-K100_{ver}.pdf' if k=='B' else f'{OUT}/opt{k}_FRONT_1.pdf'; d.save(fn,garbage=3,deflate=True)
+    lay.update(front_size=fs,front_font=o['front'],mono_box=round(BOX,1),company_base=round(base,1))
+    # BACK: no box
+    d=pymupdf.open(); p=d.new_page(width=PW,height=PH); cx=TW/2
+    ns=fit(o['name'],BACK['name'],12.5,o['ntr'],190); cs=fit(o['co'],BACK['co'],9.0,0.03,200); ds=fit(o['det'],BACK['l2'],7.2,0.02,206)
+    ds=fit(o['det'],BACK['l1'],ds,0.02,206)
+    nb,cb,l1,l2=54.0,72.0,94.0,106.5
+    draw(p,o['name'],BACK['name'],ns,cx,nb,tr=o['ntr']*ns); draw(p,o['co'],BACK['co'],cs,cx,cb,tr=0.03*cs)
+    draw(p,o['det'],BACK['l1'],ds,cx,l1,tr=0.02*ds); draw(p,o['det'],BACK['l2'],ds,cx,l2,tr=0.02*ds)
+    boxes(d,f'{ON} BACK_1 K100 black on gold metallic {ver} option {k}')
+    fn2=f'{OUT}/{ON}_BACK_1-K100-BLACK_{ver}.pdf' if k=='B' else f'{OUT}/opt{k}_BACK_1.pdf'; d.save(fn2,garbage=3,deflate=True)
+    lay.update(name_size=ns,co_size=cs,det_size=ds,files=[fn,fn2]); return lay
+if __name__=='__main__':
+    os.makedirs(OUT,exist_ok=True); L={k:build(k,'v02') for k in 'ABC'}
+    json.dump(L,open('build/layout.json','w'),indent=1); print(json.dumps(L,indent=1))
+
+# ===== pressman_v02.py
+import numpy as np, subprocess, json, pymupdf
+from PIL import Image
+from scipy import ndimage as ndi
+from skimage.morphology import skeletonize
+D=1200; px=D/72; Bp=int(round(4.5*px))
+def ras(pdf):
+    subprocess.run(['pdftoppm','-r',str(D),'-gray','-singlefile',pdf,'build/_pm'],check=True)
+    return np.asarray(Image.open('build/_pm.pgm'))<128
+def strokes(m):
+    dt=ndi.distance_transform_edt(m); sk=skeletonize(m); w=2*dt[sk]*25.4/D
+    return dict(p1=round(float(np.percentile(w,1)),3),p5=round(float(np.percentile(w,5)),3),median=round(float(np.median(w)),3),lt010=round(float((w<0.10).mean()),3),lt015=round(float((w<0.15).mean()),3))
+L=json.load(open('build/layout.json')); rep={}
+for k,l in L.items():
+    f=ras(l['files'][0]); b=ras(l['files'][1]); r={}
+    cb=l['company_base']; y0=int((cb-12)*px)+Bp; y1=int((cb+3)*px)+Bp
+    r['front_company_strokes_mm']=strokes(f[y0:y1,:])
+    mono=f[:y0,:]; r['mono_strokes_mm']=strokes(mono)
+    g=~mono; ys,xs=np.where(mono); g=g[ys.min():ys.max(),xs.min():xs.max()]
+    dtg=ndi.distance_transform_edt(g); skg=skeletonize(g); wg=2*dtg[skg]*25.4/D; r['mono_gaps_p1_mm']=round(float(np.percentile(wg,1)),3)
+    r['back_strokes_mm']=strokes(b)
+    for nm,m in (('front',f),('back',b)):
+        ys,xs=np.where(m); H,W=m.shape
+        r[f'{nm}_min_dist_trim_mm']=round(float(min(xs.min()-Bp,W-Bp-1-xs.max(),ys.min()-Bp,H-Bp-1-ys.max()))/px*25.4/72,2)
+    for p in l['files']:
+        pg=pymupdf.open(p)[0]; r[p.split('/')[-1]]=dict(trim=[round(v,1) for v in pg.trimbox],images=len(pg.get_images()),fonts=len(pg.get_fonts()))
+    rep[k]=r
+# fidelity: monogram v02 vs her silhouette, and vs v01 trace
+m2=np.load('build/mono_v02_mask.npy'); a=np.asarray(Image.open('in/img-001.png').split()[3].resize(m2.shape[::-1],Image.BICUBIC))>128
+rep['mono_iou_vs_her_silhouette']=round(float((m2&a).sum()/(m2|a).sum()),4)
+H=m2.shape[0]; keep=np.ones_like(a); keep[int(.62*H):,int(.80*H):]=False
+rep['mono_iou_outside_R_tail']=round(float((m2&a&keep).sum()/((m2|a)&keep).sum()),4)
+print(json.dumps(rep,indent=1)); json.dump(rep,open('build/pressman.json','w'),indent=1)
+
+# ===== sheet_v02.py
+"""PP-2026-1089 proof v2 sheet + Production Key v02 (customer-facing raster; real Peppermint logo)."""
+import io, json, hashlib, subprocess, numpy as np, cairosvg, img2pdf
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from scipy import ndimage as ndi
+ON='PP-2026-1089'; OUT='out'; D=600; Bp=int(round(4.5/72*D))
+F='/usr/share/fonts/opentype/inter/'
+fb=lambda s: ImageFont.truetype(F+'Inter-Bold.otf',s); fr=lambda s: ImageFont.truetype(F+'Inter-Regular.otf',s); fm=lambda s: ImageFont.truetype(F+'Inter-Medium.otf',s)
+INK,MUTE,LINE,ACC=(32,30,30),(110,104,98),(220,214,206),(160,120,50)
+L=json.load(open('build/layout.json')); rep=json.load(open('build/pressman.json'))
+def logo(h):
+    svg=open('build/logo_dark.svg').read(); w=int(round(h*1000.6/186.28))
+    return Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode(),output_width=w,output_height=h))).convert('RGBA')
+def mask(pdf):
+    subprocess.run(['pdftoppm','-r',str(D),'-gray','-singlefile',pdf,'build/_pr'],check=True)
+    m=np.asarray(Image.open('build/_pr.pgm'))[Bp:-Bp,Bp:-Bp]; return (255-m).astype(np.float32)/255.0
+M={k:(mask(l['files'][0]),mask(l['files'][1])) for k,l in L.items()}
+H,W=M['B'][0].shape; yy,xx=np.mgrid[0:H,0:W]; rng=np.random.default_rng(7)
+def grain(s): return ndi.gaussian_filter(rng.normal(0,1,(H,W)),0.7)[...,None]*s
+G=dict(base=np.array([196,160,92.]),hi=np.array([246,224,160.]),lo=np.array([128,96,46.]))
+def foil():
+    t=(np.sin((xx*0.9-yy*1.3)/W*np.pi*2.2)+1)/2; t2=np.clip(np.sin((xx*1.6+yy*0.7)/W*np.pi*3.1),0,1)**5
+    c=np.clip(G['lo']+(G['base']-G['lo'])*t[...,None]*1.2,0,255); return c+(G['hi']-c)*t2[...,None]*0.8
+FOIL=foil(); RIM=np.zeros((H,W),np.float32); e=4; RIM[:e,:]=RIM[-e:,:]=1; RIM[:,:e]=RIM[:,-e:]=1
+def front(k):
+    v=np.full((H,W,3),[24,23,25.],np.float32)+grain(2.2); f=M[k][0][...,None]; o=v*(1-f)+FOIL*f
+    o=o*(1-RIM[...,None])+FOIL*RIM[...,None]; return Image.fromarray(np.clip(o,0,255).astype(np.uint8))
+def back(k):
+    t=(np.sin((xx*0.5+yy*0.9)/W*np.pi*1.4)+1)/2; p=G['base']*0.92+(G['hi']-G['base']*0.92)*0.35*t[...,None]+grain(2.5)
+    b=M[k][1][...,None]; o=p*(1-b)+np.array([22,20,20.])*b; o=o*(1-RIM[...,None])+FOIL*RIM[...,None]
+    return Image.fromarray(np.clip(o,0,255).astype(np.uint8))
+def framed(card,w):
+    h=int(round(w*card.height/card.width)); c=card.resize((w,h),Image.LANCZOS); pad=10
+    can=Image.new('RGBA',(w+2*pad+30,h+2*pad+30),(0,0,0,0)); sh=Image.new('RGBA',can.size,(0,0,0,0))
+    ImageDraw.Draw(sh).rectangle([pad+12,pad+16,pad+12+w,pad+16+h],fill=(0,0,0,80)); can.alpha_composite(sh.filter(ImageFilter.GaussianBlur(10)))
+    can.paste(c,(pad,pad)); return can
+def wrap(d,t,f,mw):
+    out,cur=[],''
+    for wd in t.split():
+        x=(cur+' '+wd).strip()
+        if d.textlength(x,font=f)<=mw: cur=x
+        else: out.append(cur); cur=wd
+    out.append(cur); return out
+TITLES={'A':('A  ·  Jura','The font from your file, company name bigger'),
+        'B':('B  ·  Marcellus  ·  our pick','Classic serif capitals that match the serifs in your SR, and solid enough to foil cleanly'),
+        'C':('C  ·  Montserrat','Clean modern sans, a little bolder, very easy to read')}
+def sheet():
+    W_,H_=2400,4300; S=Image.new('RGB',(W_,H_),(250,248,244)); d=ImageDraw.Draw(S); Lx,R=110,W_-110
+    lg=logo(56); S.paste(lg,(Lx,70),lg)
+    d.text((R,72),f'PROOF v2  ·  {ON}',font=fb(44),fill=INK,anchor='ra')
+    d.text((R,132),'Shannon Hahn · S&R Business Solutions, Inc.  ·  500 cards  ·  3.5 × 2 in  ·  32pt',font=fr(30),fill=MUTE,anchor='ra')
+    d.line([Lx,200,R,200],fill=LINE,width=3); y=240
+    d.text((Lx,y),'WHAT CHANGED IN v2',font=fb(30),fill=INK); y+=54
+    for t in ['The R ends in a clean point now: no curl, no ball at the end.',
+              'Company name on the front is bigger; the logo is a little smaller to make room.',
+              'No box around your name on the back.',
+              'Three fonts for the front and back, below. Pick A, B or C.']:
+        d.text((Lx,y),'•  '+t,font=fr(28),fill=INK); y+=44
+    y+=26; d.line([Lx,y,R,y],fill=LINE,width=2); y+=34; cw=1060
+    for k in 'ABC':
+        t,sub=TITLES[k]; d.text((Lx,y),t,font=fb(34),fill=ACC if k=='B' else INK); d.text((Lx,y+50),sub,font=fr(26),fill=MUTE); y+=100
+        a=framed(front(k),cw); b_=framed(back(k),cw); S.paste(a,(Lx-10,y),a); S.paste(b_,(Lx+cw+70,y),b_)
+        y+=a.height+4; d.text((Lx,y),'FRONT',font=fm(22),fill=MUTE); d.text((Lx+cw+80,y),'BACK',font=fm(22),fill=MUTE); y+=58
+    d.line([Lx,y,R,y],fill=LINE,width=2); y+=30
+    d.text((Lx,y),'YOUR ART  /  WHAT PRINTS',font=fb(30),fill=INK); y+=56
+    src=Image.open('in/v6-1.png').convert('RGB'); sw=700; s1=src.resize((sw,int(sw*src.height/src.width)),Image.LANCZOS)
+    S.paste(s1,(Lx,y)); fg=front('B').resize((sw,int(sw*H/W)),Image.LANCZOS); S.paste(fg,(Lx+sw+40,y))
+    d.text((Lx,y+s1.height+12),'Your file (SR_Business_Card_v6)',font=fr(24),fill=MUTE); d.text((Lx+sw+40,y+s1.height+12),'v2, option B, in gold foil',font=fr(24),fill=MUTE)
+    # tail close-up before/after
+    a0=np.asarray(Image.open('in/img-001.png').split()[3])>128
+    m2=np.asarray(Image.fromarray(np.load('build/mono_v02_mask.npy')).resize((1024,1024)))
+    x=Lx+2*sw+100; zw=(R-x-20)//2
+    for i,(m,cap) in enumerate(((a0,'Before: curl + ball'),(m2,'v2: clean point'))):
+        c=Image.fromarray(np.where(m,40,250).astype(np.uint8)).crop((700,560,1010,900)).convert('RGB').resize((zw,int(zw*340/310)),Image.LANCZOS)
+        S.paste(c,(x+i*(zw+20),y)); d.rectangle([x+i*(zw+20),y,x+i*(zw+20)+c.width,y+c.height],outline=LINE,width=2)
+        d.text((x+i*(zw+20),y+c.height+12),cap,font=fr(24),fill=MUTE)
+    y+=s1.height+70
+    d.line([Lx,y,R,y],fill=LINE,width=2); y+=30
+    for s_ in ['Size 3.5 × 2 in, square corners  ·  32pt: black velvet paper glued to gold metallic paper  ·  500 cards  ·  gold foil on all four edges',
+               'Front: SR logo + S&R BUSINESS SOLUTIONS, INC. in gold foil  ·  Back: black print on the gold side  ·  Silver is still an option at the same price']:
+        d.text((Lx,y),s_,font=fr(26),fill=INK); y+=42
+    by=y+40; d.rectangle([Lx,by,R,by+130],fill=(255,255,255),outline=LINE,width=2)
+    d.text((Lx+30,by+22),'Tell us A, B or C. Check your name, phone, email and address.',font=fm(28),fill=INK)
+    d.text((Lx+30,by+70),'Reply with changes, or click Approve Proof on your order page. Nothing prints until you approve.',font=fr(26),fill=MUTE)
+    d.text((Lx,by+170),'Colours, foil and paper on screen are a simulation. Peppermint  ·  printpeppermint.com',font=fr(22),fill=MUTE)
+    S=S.crop((0,0,W_,by+230)); S.save(f'{OUT}/{ON}_proof_v2.jpg',quality=90)
+def key():
+    W_,H_=2400,2500; S=Image.new('RGB',(W_,H_),'white'); d=ImageDraw.Draw(S); Lx,R=110,W_-110
+    lg=logo(56); S.paste(lg,(Lx,70),lg)
+    d.text((R,72),f'PRODUCTION KEY v02  ·  {ON}',font=fb(44),fill=INK,anchor='ra')
+    d.text((R,132),'Plates v02 = option B (Marcellus). A/C plates ready if she picks them.',font=fr(28),fill=MUTE,anchor='ra')
+    d.line([Lx,200,R,200],fill=LINE,width=3); y=240; rb=rep['B']
+    rows=[('Product','32pt duplex business cards, 1 name (Shannon Hahn)'),('Trim','3.5 × 2 in (88.9 × 50.8 mm), square corners; bleed 1/16 in'),
+          ('Quantity','500'),('Stock','Black velvet (black through) duplexed to GOLD metallic (silver metallic if she picks silver)'),
+          ('Front','Hot foil HF-CH-171M Matte Gold (alt HF-CH-120 silver) on black velvet. No spot UV.'),
+          ('Back','1 colour black (opaque black for metallic stock) on the metallic side. No box (removed v2).'),('Edges','Foil all 4 edges, same metal as front'),
+          ('In-hand','No hard date  ·  Priority: no'),('Approval','Proof v2 pending: font A/B/C (default B), gold vs silver (default gold)')]
+    for k,v in rows:
+        d.text((Lx,y),k,font=fb(26),fill=INK)
+        for ln in wrap(d,v,fr(26),R-Lx-330): d.text((Lx+330,y),ln,font=fr(26),fill=INK); y+=40
+        y+=10
+    y+=20; d.line([Lx,y,R,y],fill=LINE,width=2); y+=30
+    d.text((Lx,y),'PLATES v02 (vector, 0 fonts, 0 images)',font=fb(28),fill=INK); y+=52
+    for p in ['FRONT_1-HF-CH-171M-K100_v02  (gold foil: SR monogram + company line, Marcellus 9 pt)','BACK_1-K100-BLACK_v02  (black ink on metallic)']:
+        d.text((Lx+20,y),f'{ON}_{p}',font=fr(25),fill=INK); y+=42
+    y+=20; d.text((Lx,y),'PAY-ATTENTION',font=fb(28),fill=(180,60,50)); y+=50
+    pa=[f"Front company line in foil (Marcellus 9 pt): strokes median {rb['front_company_strokes_mm']['median']} mm, p5 {rb['front_company_strokes_mm']['p5']} mm; serif tips taper under 0.1 mm ({round(rb['front_company_strokes_mm']['lt010']*100,1)}% of length). Light foil pressure.",
+        f"R tail now ends in a tapered point (was a ball): the last ~1 mm is under the 0.1 mm floor by design; foil will round the tip.",
+        f"SR monogram: finest swash ≈ {rb['mono_strokes_mm']['p1']} mm; tightest gaps ≈ {rb['mono_gaps_p1_mm']} mm where S and R cross (merge to one foil area is fine).",
+        "Back: black ink on metallic paper; smallest type 7.2 pt.","Edge foil matches the front foil."]
+    for t in pa:
+        for ln in wrap(d,'• '+t,fr(26),R-Lx-20): d.text((Lx+20,y),ln,font=fr(26),fill=INK); y+=38
+        y+=8
+    y+=20; d.text((Lx,y),'FINISH MAP (foil = green)',font=fb(28),fill=INK); y+=50
+    FM,BM=M['B']; g=np.full((H,W,3),235,np.float32); g=g*(1-FM[...,None])+np.array([40,220,90.])*FM[...,None]
+    th=Image.fromarray(g.astype(np.uint8)).resize((900,int(900*H/W))); S.paste(th,(Lx,y)); d.rectangle([Lx,y,Lx+th.width,y+th.height],outline=LINE,width=2)
+    bk=Image.fromarray((255-BM*255).astype(np.uint8)).convert('RGB').resize((900,int(900*H/W))); S.paste(bk,(Lx+960,y)); d.rectangle([Lx+960,y,Lx+960+bk.width,y+bk.height],outline=LINE,width=2)
+    S=S.crop((0,0,W_,y+th.height+80)); S.save(f'{OUT}/{ON}_production_key_v02.jpg',quality=90)
+if __name__=='__main__':
+    sheet(); key()
+    open(f'{OUT}/{ON}_proof_v2.pdf','wb').write(img2pdf.convert([f'{OUT}/{ON}_proof_v2.jpg',f'{OUT}/{ON}_production_key_v02.jpg'],dpi=200))
+    print(hashlib.sha256(open(f'{OUT}/{ON}_proof_v2.jpg','rb').read()).hexdigest())

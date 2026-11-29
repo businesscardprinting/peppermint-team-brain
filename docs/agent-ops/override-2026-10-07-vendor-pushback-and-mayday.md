@@ -1,0 +1,7 @@
+# Standing override 2026-10-07 ~21:00 Berlin (Austin, Cowork, on PP-2026-0779 TRED)
+
+1. **Push vendors to take small custom jobs at fair prices.** Austin: the Chinese shops "like to do repetitive stuff" and price small, fiddly runs high. In RFQs and nudges to long-term vendors (Hank first), say plainly it's a small run with fiddly parts, ask them not to price it like a headache, and point to the relationship: six figures a year with us and growing fast. Never give exact revenue numbers or the customer's details.
+2. **Never wait on a slow vendor to close a customer.** Go out to a wider RFQ round (China, India, Vietnam, Eastern Europe, Mexico, Turkey) with a 48 h deadline whenever the main vendor is slow on a custom job (restates the 17:35 override).
+3. **Don't contradict a price the customer has already seen.** If an agent already sent a price, pad only if the vendor premium would push us under ~2.5×; otherwise keep it and absorb. Contradicting a price within the hour costs more trust than the pad earns.
+4. **Escalation when Austin misses things:** Needs-you / notification first. If he hasn't answered something time-critical, escalate by WhatsApp ("Mayday ...") to +49 172 294 2938 once a WhatsApp channel is live (not connected yet, see `areas/whatsapp-sms-comms-hub`). Until then: push notification, then SMS if a text tool exists.
+5. **Austin's authorization for this job:** agents may decide on his behalf, keep talking to the client and to any vendor that answers the RFQ. Money, new-vendor and publish gates still apply.

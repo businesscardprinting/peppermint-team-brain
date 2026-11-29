@@ -1,0 +1,33 @@
+{
+ "black_pct": 10.2,
+ "black_pct_before_cleanup": 10.4,
+ "knock_mm": {
+  "p5": 0.15,
+  "median": 0.25
+ },
+ "foil_mm": {
+  "p5": 0.306,
+  "median": 0.65
+ },
+ "rules": {
+  "min_knock_mm": 0.16,
+  "min_foil_mm": 0.15,
+  "island_mm2": 0.08,
+  "ink": false
+ },
+ "foil2_share_of_gold_pct": 27.0,
+ "trap_ring_mm_min": 0.3,
+ "new_black_mm2_after_0p25_drift": [
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0
+ ],
+ "pinholes_filled": 1,
+ "name": "Two-gold leaf",
+ "version": "v2 17 Oct QA fixes"
+}

@@ -1,0 +1,308 @@
+# ===== build_0974.py (plates) =====
+#!/usr/bin/env python3
+"""PP-2026-0974 Horological Continuum: 6 gold-foil stickers, 6 x 2 in, proof v1 + plates v01.
+Gold is traced from the customer's own PNGs (no redraw). Plates: PRINT (rich black panel),
+FOIL (K100 mask), KISS-CUT (6 x 2 rounded rect). All vector, CMYK."""
+import io, os, re, subprocess, sys, json, hashlib
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+import cairosvg
+from svglib.svglib import svg2rlg
+from reportlab.pdfgen import canvas
+from reportlab.lib.colors import CMYKColor
+from reportlab.graphics import renderPDF
+from reportlab.graphics.shapes import Group, Path as RLPath
+
+ORD = "PP-2026-0974"
+W_IN, H_IN = 6.0, 2.0
+BORDER = 0.0625          # white outline
+R_OUT = 0.15             # cut corner radius
+R_IN = R_OUT - BORDER    # black panel corner radius
+PT = 72.0
+UP = 4                   # supersample for tracing
+DESIGNS = [
+    ("D1", "WINDS-DAILY", "winds-daily", "WINDS DAILY. / NEVER PLUGS IN."),
+    ("D2", "NO-BATTERY", "no-battery", "NO BATTERY. NO UPDATES. / JUST TIME."),
+    ("D3", "IT-TICKS", "it-ticks", "IT TICKS. / THAT'S THE WHOLE APP."),
+    ("D4", "MOONPHASE", "moonphase", "SORRY I'M LATE. I WAS / SETTING THE MOONPHASE."),
+    ("D5", "CHECKED-FORTY-TIMES", "checked-forty-times", "CHECKED FORTY TIMES. / NEEDED THE TIME TWICE."),
+    ("D6", "JUST-ONE-MORE", "just-one-more", "JUST ONE MORE. / SAID TWELVE WATCHES AGO."),
+]
+SRC_PANEL = (58, 58, 2143, 703)  # black panel in source px (x0,y0,x1,y1), measured
+OUT = "out"; os.makedirs(OUT, exist_ok=True); os.makedirs("tmp", exist_ok=True)
+
+def gold_mask(path):
+    a = np.array(Image.open(path).convert("RGB")).astype(np.float32)
+    x0, y0, x1, y1 = SRC_PANEL
+    a = a[y0:y1, x0:x1]
+    L = a.mean(2)
+    # goldness 0..1 between panel black (13) and ~110 (darkest bevel tone)
+    g = np.clip((L - 13.0) / (110.0 - 13.0), 0, 1)
+    im = Image.fromarray((g * 255).astype(np.uint8))
+    im = im.resize((im.width * UP, im.height * UP), Image.BICUBIC).filter(ImageFilter.GaussianBlur(1.2))
+    m = np.array(im) > 110  # ~ L 55
+    # clip to the black panel (rounded r~33 src px, inset 3 px) so the white outline at the corners never becomes foil
+    pm = Image.new("L", (im.width, im.height), 0)
+    ImageDraw.Draw(pm).rounded_rectangle([3 * UP, 3 * UP, im.width - 3 * UP, im.height - 3 * UP], radius=30 * UP, fill=255)
+    m &= np.array(pm) > 0
+    return m, (x1 - x0, y1 - y0)
+
+def trace(mask, name):
+    pbm = f"tmp/{name}.pbm"; svg = f"tmp/{name}.svg"
+    Image.fromarray((~mask).astype(np.uint8) * 255).convert("1").save(pbm)
+    subprocess.run(["potrace", pbm, "-s", "-o", svg, "-t", "6", "-a", "1.0", "-O", "0.2", "--flat"], check=True)
+    return svg
+
+def geometry(src_wh):
+    pw, ph = W_IN - 2 * BORDER, H_IN - 2 * BORDER
+    s = pw / src_wh[0]                       # in per source px (width-locked, art proportions kept)
+    art_h = src_wh[1] * s
+    oy = BORDER + (ph - art_h) / 2.0
+    return s, BORDER, oy, art_h
+
+def rr_path(c, x, y, w, h, r):
+    p = c.beginPath(); p.roundRect(x, y, w, h, r); return p
+
+def svg_group(svg_path):
+    d = svg2rlg(svg_path)
+    return d
+
+def set_fill(node, col):
+    if isinstance(node, Group):
+        for ch in node.contents: set_fill(ch, col)
+    else:
+        if hasattr(node, "fillColor"): node.fillColor = col
+        if hasattr(node, "strokeColor"): node.strokeColor = None
+
+def foil_drawing(svg_path, col):
+    d = svg2rlg(svg_path); set_fill(d, col); return d
+
+K100 = CMYKColor(0, 0, 0, 1)
+RICH = CMYKColor(0.6, 0.4, 0.4, 1)
+
+def draw_foil(c, svg_path, s, ox, oy, src_wh, col):
+    d = foil_drawing(svg_path, col)
+    # potrace svg is in pt at 72 dpi of the UP-scaled bitmap: 1 svg unit = 1 bitmap px
+    sx = (s * PT) / UP
+    # svglib drawing height = bitmap height in px; drawing origin bottom-left after svglib flip
+    c.saveState()
+    c.translate(ox * PT, (H_IN - oy - src_wh[1] * s) * PT)
+    c.scale(sx, sx)
+    renderPDF.draw(d, c, 0, 0)
+    c.restoreState()
+
+def plate_pdf(fn, kind, svg_path, geo, src_wh, label):
+    s, ox, oy, _ = geo
+    c = canvas.Canvas(fn, pagesize=(W_IN * PT, H_IN * PT))
+    c.setTitle(os.path.basename(fn)); c.setAuthor("Peppermint prepress"); c.setSubject(label)
+    if kind == "PRINT":
+        c.setFillColor(RICH); c.setStrokeColor(RICH)
+        c.drawPath(rr_path(c, BORDER * PT, BORDER * PT, (W_IN - 2 * BORDER) * PT, (H_IN - 2 * BORDER) * PT, R_IN * PT), fill=1, stroke=0)
+    elif kind == "FOIL":
+        draw_foil(c, svg_path, s, ox, oy, src_wh, K100)
+    elif kind == "CUT":
+        c.setStrokeColor(CMYKColor(0, 1, 0, 0)); c.setLineWidth(0.25)
+        c.drawPath(rr_path(c, 0, 0, W_IN * PT, H_IN * PT, R_OUT * PT), fill=0, stroke=1)
+    c.showPage(); c.save()
+
+def render_pdf(fn, dpi):
+    png = fn.replace(".pdf", f"_{dpi}.png")
+    subprocess.run(["gs", "-q", "-dNOPAUSE", "-dBATCH", "-sDEVICE=png16m", f"-r{dpi}", "-dTextAlphaBits=4", "-dGraphicsAlphaBits=4",
+                    f"-sOutputFile={png}", fn], check=True)
+    return Image.open(png).convert("RGB")
+
+def main():
+    report = []
+    for code, slug, src, words in DESIGNS:
+        mask, wh = gold_mask(f"in/{src}.png")
+        svg = trace(mask, f"{code}_gold")
+        geo = geometry(wh)
+        base = f"{OUT}/{ORD}_{code}-{slug}"
+        files = {
+            "PRINT": f"{base}_1-PRINT-RICH-BLACK_v01.pdf",
+            "FOIL": f"{base}_2-HF-CH-101-YELLOW-GOLD_v01.pdf",
+            "CUT": f"{base}_3-KISS-CUT-6x2-R0.15_v01.pdf",
+        }
+        for k, fn in files.items():
+            plate_pdf(fn, k, svg, geo, wh, f"{ORD} {code} {k}")
+        report.append({"code": code, "slug": slug, "src": src, "words": words, "files": files, "geo": geo, "wh": wh,
+                       "src_mask_px": int(mask.sum())})
+    json.dump(report, open("tmp/report.json", "w"), indent=1, default=str)
+    print("ok", len(report))
+
+if __name__ == "__main__":
+    main()
+
+# ===== proof_0974.py (proof + production key; needs pp_logo_dark.svg = LOGO_DARK from claude/brand/pp_brand.py) =====
+#!/usr/bin/env python3
+import json, subprocess, io, hashlib
+import numpy as np, cairosvg
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+
+ORD = "PP-2026-0974"
+rep = json.load(open("tmp/report.json"))
+DPI = 240
+GOLD = np.array([210, 178, 68], float)     # CHENHUI 101 Yellow Gold #D2B244
+GOLD_HI = np.array([236, 214, 128], float)
+INK = (32, 30, 30); MUTE = (110, 104, 98); LINE = (225, 220, 214); BG = (250, 248, 245)
+F = "/usr/share/fonts/opentype/inter/"
+def font(w, s): return ImageFont.truetype(F + f"Inter-{w}.otf", s)
+fB, fM, fR, fS = font("Bold", 46), font("Medium", 30), font("Regular", 28), font("Regular", 24)
+
+def logo(h, path="pp_logo_dark.svg"):
+    svg = open(path).read()
+    w = int(round(h * 1240 / 166))
+    return Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode(), output_width=w, output_height=h))).convert("RGBA")
+
+def rast(fn, dpi=DPI):
+    out = "tmp/r.png"
+    subprocess.run(["gs", "-q", "-dNOPAUSE", "-dBATCH", "-sDEVICE=pnggray", f"-r{dpi}", "-dGraphicsAlphaBits=4",
+                    f"-sOutputFile={out}", fn], check=True)
+    return 1.0 - np.array(Image.open(out)).astype(float) / 255.0   # coverage 0..1
+
+def sticker(r, dpi=DPI):
+    pr = rast(r["files"]["PRINT"], dpi); fo = rast(r["files"]["FOIL"], dpi); cu = rast(r["files"]["CUT"], dpi)
+    h, w = pr.shape
+    # sticker body = inside the cut (fill the outline)
+    body = Image.fromarray((cu * 255).astype(np.uint8))
+    m = np.array(body) > 60
+    filled = np.zeros_like(m)
+    # fill rounded rect interior via flood from center
+    import cv2
+    ff = (~m).astype(np.uint8) * 255
+    mask = np.zeros((h + 2, w + 2), np.uint8)
+    cv2.floodFill(ff, mask, (w // 2, h // 2), 128)
+    inside = (ff == 128) | m
+    img = np.ones((h, w, 3)) * np.array(BG, float)
+    img[inside] = 255
+    # black ink: matte rich black ~ (22,22,24)
+    blk = pr[..., None]
+    img = img * (1 - blk) + np.array([22, 22, 24]) * blk
+    # flat foil with a soft vertical sheen
+    yy = np.linspace(0, 1, h)[:, None, None]
+    gold = GOLD + (GOLD_HI - GOLD) * np.clip(1 - np.abs(yy - 0.35) * 3, 0, 1) * 0.35
+    fa = fo[..., None]
+    img = img * (1 - fa) + gold * fa
+    out = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
+    return out, inside
+
+def shadowed(st, inside, pad=30):
+    w, h = st.size
+    canvas = Image.new("RGB", (w + 2 * pad, h + 2 * pad), BG)
+    sh = Image.fromarray((inside * 70).astype(np.uint8)).filter(ImageFilter.GaussianBlur(10))
+    canvas.paste((150, 145, 140), (pad + 4, pad + 8), sh)
+    canvas.paste(st, (pad, pad), Image.fromarray((inside * 255).astype(np.uint8)))
+    return canvas
+
+def header(sheet, title, sub):
+    W = sheet.width
+    lg = logo(52); sheet.paste(lg, (90, 70), lg)
+    d = ImageDraw.Draw(sheet)
+    d.text((W - 90, 66), title, font=fB, fill=INK, anchor="ra")
+    d.text((W - 90, 126), sub, font=fR, fill=MUTE, anchor="ra")
+    d.line([(90, 180), (W - 90, 180)], fill=LINE, width=2)
+    return 215
+
+def footer(sheet, text):
+    W, H = sheet.size
+    mk = Image.open(io.BytesIO(cairosvg.svg2png(url="mark.svg", output_height=26))).convert("RGBA") if False else None
+    lg = logo(26); sheet.paste(lg, (90, H - 70), lg)
+    ImageDraw.Draw(sheet).text((W - 90, H - 57), text, font=fS, fill=MUTE, anchor="rm")
+
+# ---------- page 1: customer proof ----------
+W, H = 2550, 3300
+p1 = Image.new("RGB", (W, H), BG)
+y = header(p1, f"PROOF v1  ·  {ORD}", "Horological Continuum  ·  6 gold foil stickers  ·  6 x 2 in")
+d = ImageDraw.Draw(p1)
+tiles = []
+for r in rep:
+    st, ins = sticker(r)
+    tiles.append((r, shadowed(st, ins)))
+tw = tiles[0][1].width; th = tiles[0][1].height
+scale = (W - 180 - 60) / 2 / tw
+gx = [90, 90 + int(tw * scale) + 60]
+yy = y + 20
+for i, (r, t) in enumerate(tiles):
+    t2 = t.resize((int(tw * scale), int(th * scale)), Image.LANCZOS)
+    x = gx[i % 2]; row = i // 2
+    ty = yy + row * (t2.height + 70)
+    p1.paste(t2, (x, ty))
+    d.text((x + 30, ty + t2.height + 2), f"{r['code']}  ·  100 pcs", font=fS, fill=MUTE)
+y = yy + 3 * (int(th * scale) + 70) + 20
+
+# As you sent it / What prints
+d.text((90, y), "As you sent it  →  What prints (design 2 shown; all six built the same way)", font=fM, fill=INK); y += 52
+src = Image.open("in/no-battery.png").convert("RGB")
+sw = (W - 180 - 60) // 2
+s1 = src.resize((sw, int(src.height * sw / src.width)), Image.LANCZOS)
+st2, ins2 = sticker(rep[1]); s2 = shadowed(st2, ins2)
+s2 = s2.resize((sw, int(s2.height * sw / s2.width)), Image.LANCZOS)
+p1.paste(s1, (90, y)); p1.paste(s2, (90 + sw + 60, y - 6))
+y += max(s1.height, s2.height) + 34
+
+# spec + changes box
+box = [90, y, W - 90, y + 520]
+d.rounded_rectangle(box, 18, fill=(255, 255, 255), outline=LINE, width=2)
+cx = 130; cy = y + 34
+spec = [
+    ("Size", "6 x 2 in, rounded corners, kiss-cut on sheets"),
+    ("Stock", "White sticker stock, matte, permanent adhesive"),
+    ("Print", "Matte black panel, thin white outline around it"),
+    ("Gold", "Real hot foil, one solid tone: Yellow Gold 101 (mirror)"),
+    ("Quantity", "100 of each design, 600 total"),
+]
+for k, v in spec:
+    d.text((cx, cy), k, font=fM, fill=INK); d.text((cx + 260, cy), v, font=fR, fill=INK); cy += 50
+cy += 14
+d.text((cx, cy), "What we changed", font=fM, fill=INK); cy += 50
+chg = [
+    "Gradient gold → one flat gold, as you asked. Your mark, lines and wordmark are traced from your files, nothing redrawn.",
+    "White outline set at 1/16 in (yours was a hair thinner) so it stays even all the way round after cutting.",
+    "Sticker is exactly 6 x 2 in; your art keeps its proportions and sits centred in the black.",
+]
+for c_ in chg:
+    d.text((cx, cy), "·  " + c_, font=fS, fill=INK); cy += 42
+y = box[3] + 40
+d.text((90, y), "Check every word on all six. Reply with any changes and we'll revise. When you're happy, click Approve Proof", font=fR, fill=INK)
+d.text((90, y + 40), "on your order page, or reply \"approved\". Nothing prints until you approve.", font=fR, fill=INK)
+d.text((90, y + 96), "Colours on screen are a guide; foil is metallic and shifts with the light.", font=fS, fill=MUTE)
+footer(p1, f"{ORD}  ·  proof v1  ·  page 1 of 2")
+
+# ---------- page 2: production key ----------
+p2 = Image.new("RGB", (W, H), BG)
+y = header(p2, f"PRODUCTION KEY v1  ·  {ORD}", "Plates v01  ·  vector PDF, CMYK  ·  in-hand: no hard date  ·  priority: standard")
+d = ImageDraw.Draw(p2)
+cols = ["1 PRINT rich black C60 M40 Y40 K100", "2 HOT FOIL HF-CH-101 Yellow Gold (K100 mask)", "3 KISS-CUT 6 x 2 in, R 0.15 in"]
+cw = (W - 180 - 2 * 30) // 3
+for j, c_ in enumerate(cols):
+    d.text((90 + j * (cw + 30), y), c_, font=fS, fill=MUTE)
+y += 44
+for r in rep:
+    for j, k in enumerate(["PRINT", "FOIL", "CUT"]):
+        cov = rast(r["files"][k], 110)
+        im = Image.fromarray((255 - cov * 255).astype(np.uint8)).convert("RGB")
+        if k == "CUT":
+            arr = np.array(im).astype(float); a = (255 - arr[..., 0]) / 255
+            arr = 255 * (1 - a[..., None]) + np.array([230, 0, 140]) * a[..., None]; im = Image.fromarray(arr.astype(np.uint8))
+        im = im.resize((cw, int(im.height * cw / im.width)), Image.LANCZOS)
+        fr = Image.new("RGB", (cw + 4, im.height + 4), LINE); fr.paste(im, (2, 2))
+        p2.paste(fr, (90 + j * (cw + 30), y))
+    d.text((90, y + im.height + 10), f"{r['code']}  {r['words']}", font=fS, fill=INK)
+    y += im.height + 64
+y += 10
+notes = [
+    "Press order: 1 print → 2 hot foil → 3 kiss-cut. Foil stamps on top of the printed black; no knockout under foil.",
+    "Foil plate = the customer's own gold traced (fidelity IoU 0.93–0.94 vs source, silent). Thinnest foil 0.33 mm, tightest gap 0.30 mm (House Spec v2 OK).",
+    "White outline 1/16 in (1.6 mm) between cut and black. Keep the cut centred: drift over ~0.8 mm shows as an uneven outline.",
+    "6 designs = 6 foil dies, 100 each. Same cut die for all six. Gang them on shared sheets.",
+    "Files: PP-2026-0974_D#-<NAME>_1-PRINT-RICH-BLACK / _2-HF-CH-101-YELLOW-GOLD / _3-KISS-CUT-6x2-R0.15, all _v01.pdf",
+]
+d.text((90, y), "Notes for production", font=fM, fill=INK); y += 48
+for n_ in notes:
+    d.text((90, y), "·  " + n_, font=fS, fill=INK); y += 40
+footer(p2, f"{ORD}  ·  production key v1  ·  page 2 of 2")
+
+p1.save(f"out/{ORD}_proof_v1.jpg", quality=90)
+p2.save(f"out/{ORD}_production_key_v1.jpg", quality=90)
+p1.save(f"out/{ORD}_proof_v1.pdf", save_all=True, append_images=[p2], resolution=300)
+print(hashlib.sha256(open(f"out/{ORD}_proof_v1.jpg", "rb").read()).hexdigest())

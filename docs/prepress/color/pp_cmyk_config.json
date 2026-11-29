@@ -1,0 +1,120 @@
+{
+  "_doc": "Tunable knobs for pp_cmyk.py (Curated CMYK snap + press-optimized grade). Change here, not in code. Every run writes the config hash into its report so results are reproducible.",
+  "version": "2026-10-06.1",
+  "stocks": {
+    "coated": {
+      "profile": "GRACoL2013_CRPC6.icc",
+      "tac_max": 320,
+      "label": "GRACoL 2013 coated (CRPC6)"
+    },
+    "uncoated": {
+      "profile": "GRACoL2013UNC_CRPC3.icc",
+      "tac_max": 280,
+      "label": "GRACoL 2013 uncoated (CRPC3)"
+    },
+    "_doc": "tac_max = the profile's own maximum (CRPC6 320, CRPC3 280). Lower it per vendor when a vendor states a limit."
+  },
+  "stock_class_hints": {
+    "uncoated": [
+      "cotton",
+      "uncoated",
+      "natural",
+      "felt",
+      "kraft",
+      "letterpress",
+      "colorplan",
+      "gmund",
+      "linen",
+      "recycled",
+      "mohawk superfine"
+    ],
+    "coated": [
+      "coated",
+      "silk",
+      "gloss",
+      "matte",
+      "soft touch",
+      "soft-touch",
+      "laminat",
+      "suede",
+      "uv",
+      "16pt",
+      "14pt",
+      "32pt"
+    ]
+  },
+  "snap": {
+    "match_dE": 2.0,
+    "snap_dE": 3.5,
+    "propose_dE": 6.0,
+    "prefer_fewer_inks_within_dE": 0.8,
+    "customer_cmyk_policy": "propose",
+    "black_text_rule": {
+      "max_L": 18,
+      "max_C": 6,
+      "build": [
+        0,
+        0,
+        0,
+        100
+      ]
+    },
+    "rich_black_flood": [
+      60,
+      40,
+      40,
+      100
+    ],
+    "white_is_paper": {
+      "min_L": 97,
+      "max_C": 3
+    },
+    "_doc": "dE thresholds are CIEDE2000 between the tested build and the best printable version of the colour on this stock (its ICC reproduction). gamut_loss_dE = what the stock itself can't reach.",
+    "max_chroma_loss": 2.5,
+    "gamut_advisory_dE": 6.0,
+    "advisory_min_chroma_loss": 10
+  },
+  "grade": {
+    "faithful": {
+      "levels": false,
+      "contrast": 0.0,
+      "saturation": 0.0,
+      "vibrance": 0.0,
+      "gamut_fill": false,
+      "intent": "relcol"
+    },
+    "press": {
+      "levels": true,
+      "levels_clip_lo_pct": 0.2,
+      "levels_clip_hi_pct": 0.05,
+      "levels_max_shift_L": 8,
+      "contrast": 0.08,
+      "saturation": 0.1,
+      "vibrance": 0.25,
+      "gamut_fill": true,
+      "gamut_knee": 0.82,
+      "gamut_ceiling": 0.97,
+      "skin_protect": {
+        "hue_deg": [
+          25,
+          75
+        ],
+        "max_C": 45,
+        "boost_scale": 0.35
+      },
+      "neutral_protect_C": 4,
+      "max_median_edit_dE": 5.0,
+      "intent": "relcol"
+    }
+  },
+  "raster_flat_snap": {
+    "enabled": true,
+    "k": 12,
+    "min_cluster_share": 0.01,
+    "graphic_coverage": 0.85,
+    "member_dE": 4.0,
+    "flat_core_dE": 1.5,
+    "flat_core_share": 0.85,
+    "_doc": "A k-means cluster is snapped only if >= flat_core_share of its pixels lie within flat_core_dE of its centre (a real flat fill). Gradients and textures never get posterized."
+  }
+}

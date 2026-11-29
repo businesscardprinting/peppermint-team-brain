@@ -1,0 +1,377 @@
+# PP-2026-1043 layout v1 build (run 348 fork P2). Two files: build.py (panels) then sheet.py (proof sheet + key). Needs pp_brand.py, fonts: Cormorant Garamond / EB Garamond / Montserrat static instances in ~/.fonts (PPCorm*, PPEBG*, PPMont*), Bill's Excel at ../addr.xlsx, photos/seal in ../src.
+# ===== build.py =====
+#!/usr/bin/env python3
+"""PP-2026-1043 layout proof v1: Young family dual-slide holiday mailer, Collegiate School version.
+Run 348 fork P2. Panels at 300 ppi with 1/16 in bleed. Map drawn by us (no source map reused)."""
+import os, sys, math, openpyxl
+from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
+import cairosvg, io
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from pp_brand import paste_logo, proof_footer
+SRC = os.path.join(HERE, '..', 'src'); OUT = os.path.join(HERE, '..', 'out'); os.makedirs(OUT, exist_ok=True)
+F = os.path.expanduser('~/.fonts/')
+PPI = 300; BL = 0.0625
+def px(inch): return int(round(inch * PPI))
+def pt(p): return p * PPI / 72.0
+def font(name, size_pt, scale=1): return ImageFont.truetype(F + name + '.ttf', int(round(pt(size_pt) * scale)))
+
+# ---------- data (exact from Bill's Excel) ----------
+wb = openpyxl.load_workbook(os.path.join(HERE, '..', 'addr.xlsx'), data_only=True)
+row = [r for r in wb['Schools'].iter_rows(values_only=True) if r[0] == 'Collegiate School'][0]
+SCHOOL, ADDR, RECIP, MSG = row
+FIRST = RECIP.split()[0]
+COVER = [r for r in wb['Design layout'].iter_rows(values_only=True) if r[0] == 'Front cover message'][0][1]
+assert COVER == 'Happy Holidays from Theo and The Young Family'
+msg = MSG.replace('[First Name Only]', FIRST).replace("'", '’')
+parts = msg.split('\n\n')
+SALUT, BODY, SIGN = parts[0], parts[1], parts[2]
+SIGN1, SIGN2 = SIGN.split('\n')
+
+EVERGREEN = (30, 56, 45); IVORY = (247, 242, 232); INK = (36, 35, 33); MUTE = (120, 114, 104)
+GOLD = (198, 166, 98)
+
+def gold_fill(size):
+    """matte gold foil look: soft diagonal sheen + fine grain"""
+    w, h = size
+    g = Image.linear_gradient('L').rotate(35, expand=True).resize((w, h))
+    base = Image.new('RGB', (w, h), GOLD)
+    hi = Image.new('RGB', (w, h), (226, 200, 140)); lo = Image.new('RGB', (w, h), (168, 136, 74))
+    m1 = g.point(lambda v: int(max(0, 255 - abs(v - 110) * 3)))
+    out = Image.composite(hi, base, m1)
+    m2 = g.point(lambda v: int(max(0, (v - 170) * 2.2)))
+    out = Image.composite(lo, out, m2)
+    return out
+
+def tracked(d, xy, text, f, fill, track_em=0.0, anchor='l'):
+    """draw text with letterspacing; anchor l/c/r on x, baseline-ish top on y"""
+    x, y = xy; sp = f.size * track_em
+    widths = [d.textlength(ch, font=f) for ch in text]
+    total = sum(widths) + sp * (len(text) - 1)
+    if anchor == 'c': x -= total / 2
+    elif anchor == 'r': x -= total
+    for ch, w in zip(text, widths):
+        d.text((x, y), ch, font=f, fill=fill); x += w + sp
+    return total
+
+def crop_to(img, ratio, cx=0.5, cy=0.5):
+    w, h = img.size
+    if w / h > ratio:
+        nw = int(h * ratio); x0 = int((w - nw) * cx); return img.crop((x0, 0, x0 + nw, h))
+    nh = int(w / ratio); y0 = int((h - nh) * cy); return img.crop((0, y0, w, y0 + nh))
+
+theo = Image.open(os.path.join(SRC, 'theo.jpg')).convert('RGB')
+fam = Image.open(os.path.join(SRC, 'family.jpg')).convert('RGB')
+laugh = Image.open(os.path.join(SRC, 'laugh.jpg')).convert('RGB')
+PPI_LOG = {}
+
+# ---------- SLEEVE FRONT 6 x 4 ----------
+SW, SH = 6.0, 4.0
+def sleeve_front():
+    W, H = px(SW + 2 * BL), px(SH + 2 * BL)
+    im = Image.new('RGB', (W, H), EVERGREEN)
+    # paper tooth on the green
+    noise = Image.effect_noise((W, H), 9).point(lambda v: v - 128 + 128)
+    im = Image.blend(im, Image.merge('RGB', [noise] * 3), 0.025)
+    pw = 2.75 + BL
+    t = crop_to(theo, pw / (SH + 2 * BL), cx=0.5, cy=0.30)
+    PPI_LOG['Theo headshot (cover)'] = t.size[0] / pw
+    im.paste(t.resize((px(pw), H), Image.LANCZOS), (0, 0))
+    d = ImageDraw.Draw(im)
+    # text block centred in the green field
+    cx = px(BL + 2.75 + (SW - 2.75) / 2)
+    fH = font('PPCormItalic', 44)
+    mask = Image.new('L', (W, H), 0); md = ImageDraw.Draw(mask)
+    y1 = px(BL + 1.45)
+    md.text((cx, y1), 'Happy', font=fH, fill=255, anchor='ms')
+    y2 = y1 + int(pt(42))
+    md.text((cx, y2), 'Holidays', font=fH, fill=255, anchor='ms')
+    ry = y2 + int(pt(20)); rw = px(0.42)
+    md.rectangle((cx - rw // 2, ry, cx + rw // 2, ry + max(2, int(pt(0.6)))), fill=255)
+    im.paste(gold_fill((W, H)), (0, 0), mask)
+    fS = font('PPEBGItalic', 13)
+    y3 = ry + int(pt(32))
+    d.text((cx, y3), 'from Theo and', font=fS, fill=IVORY, anchor='ms')
+    d.text((cx, y3 + int(pt(17))), 'The Young Family', font=fS, fill=IVORY, anchor='ms')
+    return im, mask
+
+# ---------- SLEEVE BACK ----------
+def sleeve_back():
+    W, H = px(SW + 2 * BL), px(SH + 2 * BL)
+    c = crop_to(laugh, W / H, cx=0.5, cy=0.5)
+    PPI_LOG['Laughing photo (back)'] = c.size[0] / (SW + 2 * BL)
+    return c.resize((W, H), Image.LANCZOS)
+
+# ---------- PANELS 5.875 x 3.875 ----------
+PW, PH = 5.875, 3.875
+def left_panel():
+    W, H = px(PW + 2 * BL), px(PH + 2 * BL)
+    im = Image.new('RGB', (W, H), IVORY)
+    m = 0.22
+    bw, bh = PW - 2 * m, PH - 2 * m
+    c = crop_to(fam, bw / bh, cx=0.5, cy=0.17)
+    PPI_LOG['Family photo (left panel)'] = c.size[0] / bw
+    im.paste(c.resize((px(bw), px(bh)), Image.LANCZOS), (px(BL + m), px(BL + m)))
+    return im
+
+# ----- map (our own drawing; Manhattan grid north up; metres) -----
+def draw_map(w_in, h_in, ss=3):
+    W, H = int(w_in * PPI * ss), int(h_in * PPI * ss)
+    X0, X1 = -760, 2700
+    span_x = X1 - X0; span_y = span_x * h_in / w_in
+    Ymid = 1350; Y0, Y1 = Ymid - span_y / 2, Ymid + span_y / 2
+    def P(x, y): return ((x - X0) / span_x * W, H - (y - Y0) / span_y * H)
+    LAND = (252, 250, 245); WATER = (205, 201, 192); PARK = (52, 52, 50); STREET = (214, 209, 199); AVE = (176, 170, 158)
+    im = Image.new('RGB', (W, H), LAND); d = ImageDraw.Draw(im)
+    s = lambda n: (n - 59) * 80
+    # Hudson
+    shore = [(-470, Y0 - 200), (-470, s(66)), (-500, s(72)), (-520, s(80)), (-540, s(96)), (-560, Y1 + 200)]
+    d.polygon([P(X0 - 500, Y0 - 500)] + [P(*q) for q in shore] + [P(X0 - 500, Y1 + 500)], fill=WATER)
+    # piers at Riverside South (simple)
+    lw = lambda p_: max(1, int(pt(p_) * ss))
+    # streets
+    for n in range(45, 115):
+        y = s(n)
+        if not (Y0 - 100 < y < Y1 + 100): continue
+        wide = n in (57, 59, 66, 72, 79, 86, 96, 106)
+        xl = -470 if y < s(72) else -500
+        segs = [(xl, 800), (1600, X1 + 50)] if 0 <= y <= s(110) else [(xl, X1 + 50)]
+        for a, b in segs:
+            d.line([P(a, y), P(b, y)], fill=AVE if wide else STREET, width=lw(0.55 if wide else 0.3))
+    # avenues
+    aves = [(-230, s(59), s(72)), (-330, s(72), Y1), (-120, s(61), s(70)), (0, Y0, Y1), (270, Y0, Y1), (540, Y0, Y1), (800, Y0, Y1),
+            (1060, Y0, 0), (1330, Y0, 0), (1600, Y0, Y1), (1730, Y0, Y1), (1870, Y0, Y1), (2010, Y0, Y1), (2150, Y0, Y1),
+            (2300, Y0, Y1), (2450, Y0, Y1), (2600, s(60), Y1)]
+    for x, a, b in aves:
+        d.line([P(x, a), P(x, b)], fill=AVE, width=lw(0.5))
+    bway = [(1000, Y0), (800, 0), (540, s(65)), (300, s(72)), (170, s(79)), (150, Y1)]
+    d.line([P(*q) for q in bway], fill=AVE, width=lw(0.55), joint='curve')
+    # Central Park silhouette
+    d.rectangle([P(800, s(110)), P(1600, 0)], fill=PARK)
+    def blob(pts): d.polygon([P(*q) for q in pts], fill=WATER)
+    blob([(1000, s(86.3)), (1180, s(85.9)), (1420, s(86.4)), (1500, s(88)), (1510, s(92)), (1480, s(95.3)), (1330, s(96.2)), (1120, s(96)), (990, s(94.5)), (950, s(91)), (960, s(88))])
+    blob([(900, s(72.6)), (1010, s(72.3)), (1150, s(73.5)), (1180, s(75.6)), (1080, s(77.3)), (960, s(77.6)), (930, s(75.4)), (1000, s(74.4)), (920, s(73.8))])
+    blob([(1360, s(59.5)), (1480, s(59.4)), (1560, s(60.3)), (1520, s(62.1)), (1410, s(61.6)), (1350, s(60.6))])
+    blob([(1230, s(102.8)), (1500, s(102.5)), (1530, s(105.8)), (1380, s(106.8)), (1250, s(105.6))])
+    for a, b in [((800, s(65.2)), (1600, s(64.8))), ((800, s(81)), (1600, s(79.2))), ((800, s(97)), (1600, s(96.8)))]:
+        d.line([P(*a), P(*b)], fill=(95, 95, 92), width=lw(0.45))
+    # route: 151 E 85th -> 5th Ave -> 86th St transverse -> W 86th -> West End Ave -> W 61st -> Freedom Place South
+    HOME = (2045, s(85)); SCHOOL_PT = (-120, s(61))
+    route = [HOME, (1600, s(85)), (1500, s(85.2)), (1150, s(85.9)), (800, s(86)), (0, s(86)), (0, s(61)), SCHOOL_PT]
+    halo = [P(*q) for q in route]
+    d.line(halo, fill=LAND, width=lw(3.4), joint='curve')
+    d.line(halo, fill=(20, 20, 19), width=lw(1.5), joint='curve')
+    for q in route[1:-1]:
+        x, y = P(*q); r = lw(0.75); d.ellipse([x - r, y - r, x + r, y + r], fill=(20, 20, 19))
+    im = im.resize((int(w_in * PPI), int(h_in * PPI)), Image.LANCZOS)
+    to = lambda q: (P(*q)[0] / ss, P(*q)[1] / ss)
+    return im, to(HOME), to(SCHOOL_PT), to((1200, s(62.2))), to((-615, s(64))), lambda x, y: to((x, y))
+
+def right_panel():
+    W, H = px(PW + 2 * BL), px(PH + 2 * BL)
+    im = Image.new('RGB', (W, H), IVORY); d = ImageDraw.Draw(im)
+    mx, my = 0.24, 0.24
+    mw, mh = 2.62, PH - 2 * my
+    mp, home, school, park_lbl, river_lbl, T = draw_map(mw, mh)
+    ox, oy = px(BL + mx), px(BL + my)
+    im.paste(mp, (ox, oy))
+    d.rectangle([ox, oy, ox + mp.width - 1, oy + mp.height - 1], outline=(150, 144, 132), width=max(1, int(pt(0.35))))
+    # home marker + label
+    hx, hy = ox + home[0], oy + home[1]
+    r = pt(3.2); d.ellipse([hx - r, hy - r, hx + r, hy + r], fill=(20, 20, 19), outline=(252, 250, 245), width=int(pt(1.2)))
+    fL = font('PPMontSemiBold', 5.2); fA = font('PPEBGItalic', 7.2)
+    lx = hx + pt(2); ly = hy + pt(9)
+    box_w = max(d.textlength('151 East 85th Street', font=fA), sum(d.textlength(c, font=fL) for c in 'OUR HOME') + fL.size * 0.18 * 7) + pt(10)
+    bx1 = min(ox + mp.width - pt(4), lx + box_w); bx0 = bx1 - box_w
+    d.rectangle([bx0, ly - pt(3), bx1, ly + pt(17)], fill=(252, 250, 245), outline=(150, 144, 132), width=max(1, int(pt(0.3))))
+    tracked(d, (bx0 + pt(5), ly), 'OUR HOME', fL, INK, 0.18)
+    d.text((bx0 + pt(5), ly + pt(6.5)), '151 East 85th Street', font=fA, fill=INK)
+    # Collegiate seal badge at the school
+    sx, sy = ox + school[0], oy + school[1]
+    seal_d = pt(40)
+    seal_png = cairosvg.svg2png(url=os.path.join(SRC, 'collegiate_orig.svg'), output_width=int(seal_d), output_height=int(seal_d))
+    seal = Image.open(io.BytesIO(seal_png)).convert('RGBA')
+    ring = pt(2.2)
+    bx, by = sx - seal_d / 2 - pt(2), sy + pt(7)
+    d.line([(sx, sy), (sx, by)], fill=(20, 20, 19), width=int(pt(1.0)))
+    d.ellipse([bx - ring, by - ring, bx + seal_d + ring, by + seal_d + ring], fill=(255, 255, 255), outline=(20, 20, 19), width=int(pt(0.6)))
+    im.paste(seal, (int(bx), int(by)), seal)
+    r = pt(2.4); d.ellipse([sx - r, sy - r, sx + r, sy + r], fill=(20, 20, 19), outline=(252, 250, 245), width=int(pt(0.8)))
+    sl_x = bx + seal_d + ring + pt(8); sl_y = by + seal_d / 2 - pt(8)
+    w1 = max(d.textlength('301 Freedom Place South', font=fA), sum(d.textlength(c, font=fL) for c in 'COLLEGIATE SCHOOL') + fL.size * 0.18 * 16)
+    d.rectangle([sl_x - pt(5), sl_y - pt(3), sl_x + w1 + pt(5), sl_y + pt(17)], fill=(252, 250, 245), outline=(150, 144, 132), width=max(1, int(pt(0.3))))
+    tracked(d, (sl_x, sl_y), 'COLLEGIATE SCHOOL', fL, INK, 0.18)
+    d.text((sl_x, sl_y + pt(6.5)), '301 Freedom Place South', font=fA, fill=INK)
+    # park + river labels (reversed / muted)
+    fP = font('PPMontMedium', 4.6)
+    lbl = Image.new('RGBA', (int(pt(80)), int(pt(8))), (0, 0, 0, 0)); ld = ImageDraw.Draw(lbl)
+    tracked(ld, (lbl.width / 2, 0), 'CENTRAL PARK', fP, (235, 232, 224), 0.28, anchor='c')
+    lbl = lbl.rotate(90, expand=True)
+    cpx, cpy = T(1200, (66.5 - 59) * 80)
+    im.paste(lbl, (int(ox + cpx - lbl.width / 2), int(oy + cpy - lbl.height / 2)), lbl)
+    lbl2 = Image.new('RGBA', (int(pt(80)), int(pt(8))), (0, 0, 0, 0)); ld2 = ImageDraw.Draw(lbl2)
+    tracked(ld2, (lbl2.width / 2, 0), 'HUDSON RIVER', fP, (120, 116, 108), 0.28, anchor='c')
+    lbl2 = lbl2.rotate(90, expand=True)
+    hx2, hy2 = T(-640, (88 - 59) * 80)
+    im.paste(lbl2, (int(ox + hx2 - lbl2.width / 2), int(oy + hy2 - lbl2.height / 2)), lbl2)
+    # message column
+    cx0 = px(BL + mx + mw + 0.30); cx1 = px(BL + PW - 0.30)
+    colw = cx1 - cx0
+    fSal = font('PPEBGItalic', 11.5); fB = font('PPEBGRegular', 8.4); fSig = font('PPEBGItalic', 9.2); fN = font('PPEBGRegular', 8.4)
+    lead = pt(11.9)
+    def wrap(text, f, width):
+        words = text.split(' '); lines = []; cur = ''
+        for w in words:
+            t2 = (cur + ' ' + w).strip()
+            if d.textlength(t2, font=f) <= width: cur = t2
+            else: lines.append(cur); cur = w
+        lines.append(cur); return lines
+    blines = wrap(BODY, fB, colw)
+    nlines = wrap(SIGN2, fN, colw)
+    block_h = pt(15) + pt(8) + len(blines) * lead + pt(9) + pt(12) + len(nlines) * lead
+    y = oy + (mh * PPI - block_h) / 2 + pt(10)
+    d.text((cx0, y), SALUT, font=fSal, fill=INK, anchor='ls'); y += pt(15) + pt(4)
+    for ln in blines:
+        y += lead; d.text((cx0, y), ln, font=fB, fill=INK, anchor='ls')
+    y += pt(9) + lead
+    d.text((cx0, y), SIGN1, font=fSig, fill=INK, anchor='ls')
+    for ln in nlines:
+        y += lead; d.text((cx0, y), ln, font=fN, fill=INK, anchor='ls')
+    # tiny gold-tone rule above column (printed, not foil)
+    return im, dict(body_lines=len(blines), col_in=colw / PPI, body_pt=8.4)
+
+def guides(im, trim_w, trim_h, color=(255, 64, 160)):
+    d = ImageDraw.Draw(im)
+    b = px(BL)
+    d.rectangle([b, b, b + px(trim_w) - 1, b + px(trim_h) - 1], outline=color, width=2)
+    s = px(BL + 0.125)
+    for i in range(s, s + px(trim_w - 0.25), 18):
+        d.line([(i, s), (i + 9, s)], fill=(0, 170, 220), width=1); d.line([(i, s + px(trim_h - 0.25)), (i + 9, s + px(trim_h - 0.25))], fill=(0, 170, 220), width=1)
+    for j in range(s, s + px(trim_h - 0.25), 18):
+        d.line([(s, j), (s, j + 9)], fill=(0, 170, 220), width=1); d.line([(s + px(trim_w - 0.25), j), (s + px(trim_w - 0.25), j + 9)], fill=(0, 170, 220), width=1)
+    return im
+
+if __name__ == '__main__':
+    front, foilmask = sleeve_front(); back = sleeve_back(); left = left_panel(); right, rinfo = right_panel()
+    for n, im in [('sleeve_front', front), ('sleeve_back', back), ('left_panel', left), ('right_panel', right)]:
+        im.save(os.path.join(OUT, f'PP-2026-1043_{n}_v01.png'))
+    foilmask.save(os.path.join(OUT, 'foil_mask_preview.png'))
+    import json
+    json.dump({'ppi': PPI_LOG, 'right': rinfo, 'salut': SALUT, 'body': BODY, 'sign': [SIGN1, SIGN2], 'cover': COVER}, open(os.path.join(OUT, 'info.json'), 'w'), indent=1)
+    print(json.dumps({'ppi': PPI_LOG, 'right': rinfo}, indent=1))
+
+# ===== sheet.py =====
+#!/usr/bin/env python3
+import os, sys, json
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+from pp_brand import proof_header, proof_footer
+from build import guides, PPI, BL, px
+OUT = os.path.join(HERE, '..', 'out')
+F = os.path.expanduser('~/.fonts/')
+f = lambda n, s: ImageFont.truetype(F + n + '.ttf', s)
+INK = (34, 33, 31); MUTE = (112, 106, 98); BG = (238, 236, 231)
+ld = lambda n: Image.open(os.path.join(OUT, f'PP-2026-1043_{n}_v01.png')).convert('RGB')
+def trim(im): b = px(BL); return im.crop((b, b, im.width - b, im.height - b))
+front, back, left, right = [trim(ld(n)) for n in ('sleeve_front', 'sleeve_back', 'left_panel', 'right_panel')]
+
+def shadowed(sheet, im, xy, blur=28, off=(0, 18), alpha=90):
+    x, y = xy
+    sh = Image.new('RGBA', (im.width + blur * 4, im.height + blur * 4), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rectangle((blur * 2, blur * 2, blur * 2 + im.width, blur * 2 + im.height), fill=(0, 0, 0, alpha))
+    sh = sh.filter(ImageFilter.GaussianBlur(blur))
+    sheet.paste(sh, (x - blur * 2 + off[0], y - blur * 2 + off[1]), sh)
+    sheet.paste(im, (x, y))
+
+W, H = 5200, 3720
+sheet = Image.new('RGB', (W, H), BG); d = ImageDraw.Draw(sheet)
+y = proof_header(sheet, 140, 110, W - 140, 'LAYOUT PROOF v1  ·  PP-2026-1043',
+                 'Young family holiday mailer  ·  Collegiate School version  ·  sample name: Bodie',
+                 f('PPMontSemiBold', 54), f('PPEBGItalic', 46), logo_h=78)
+lab = f('PPMontSemiBold', 30); cap = f('PPEBGItalic', 38)
+def label(x, y, t):
+    xx = x
+    for ch in t: d.text((xx, y), ch, font=lab, fill=MUTE); xx += d.textlength(ch, font=lab) + 6
+# Row 1: open view
+d.text((140, y + 20), 'Open: pull the tab and both panels slide out', font=f('PPEBGItalic', 60), fill=INK)
+y1 = y + 140
+s = 1470 / front.width
+fw, fh = int(front.width * s), int(front.height * s)
+lw_, lh = int(left.width * s), int(left.height * s)
+ov = int(0.05 * fw)
+total = lw_ + fw + lw_ - 2 * ov
+x0 = (W - total) // 2
+yy = y1 + (fh - lh) // 2
+shadowed(sheet, left.resize((lw_, lh), Image.LANCZOS), (x0, yy))
+shadowed(sheet, right.resize((lw_, lh), Image.LANCZOS), (x0 + lw_ + fw - 2 * ov, yy))
+shadowed(sheet, front.resize((fw, fh), Image.LANCZOS), (x0 + lw_ - ov, y1), blur=34, alpha=120)
+# pull tab hint (position set at the structure check)
+tx = x0 + lw_ - ov + fw // 2
+d.rounded_rectangle((tx - 60, y1 + fh - 6, tx + 60, y1 + fh + 46), radius=10, fill=(198, 166, 98))
+ly = y1 + fh + 80
+label(x0, ly, 'LEFT PANEL')
+label(x0 + lw_ - ov + 20, ly, 'SLEEVE FRONT  ·  GOLD = FOIL')
+label(x0 + lw_ + fw - 2 * ov + 40, ly, 'RIGHT PANEL  ·  PER SCHOOL')
+d.text((tx, ly + 60), 'pull tab', font=cap, fill=MUTE, anchor='ma')
+# Row 2: right panel big + sleeve back + notes
+y2 = ly + 190
+d.text((140, y2), 'Right panel at a closer view, and the back of the sleeve', font=f('PPEBGItalic', 60), fill=INK)
+y2 += 120
+s2 = 2550 / right.width
+rp = right.resize((int(right.width * s2), int(right.height * s2)), Image.LANCZOS)
+shadowed(sheet, rp, (140, y2))
+s3 = 1700 / back.width
+bp = back.resize((int(back.width * s3), int(back.height * s3)), Image.LANCZOS)
+bx = 140 + rp.width + 160
+shadowed(sheet, bp, (bx, y2))
+label(140, y2 + rp.height + 40, 'RIGHT PANEL  ·  COLLEGIATE SCHOOL  ·  DEAR BODIE')
+label(bx, y2 + bp.height + 40, 'SLEEVE BACK')
+# notes beside/below the back
+notes = [
+    'Closed about 6 x 4 in. Deep green sleeve; \u201cHappy Holidays\u201d and the short rule in matte gold foil.',
+    'Panels print full colour on a warm ivory. Every photo is well above 300 ppi.',
+    'Each school card gets its own map, seal and message, plus the person\'s first name.',
+    'The map is drawn by us: home on East 85th, across the park, to the school.',
+    'Exact size and the pull-tab spot are set at our structure check; the layout stays.',
+]
+ny = y2 + bp.height + 130
+fn = f('PPEBGRegular', 40)
+for n in notes:
+    words = n.split(); line = ''
+    for w_ in words:
+        t2 = (line + ' ' + w_).strip()
+        if d.textlength(t2, font=fn) > 1700 - 40: d.text((bx + 34, ny), line, font=fn, fill=INK); ny += 54; line = w_
+        else: line = t2
+    d.ellipse((bx, ny + 18, bx + 12, ny + 30), fill=(198, 166, 98))
+    d.text((bx + 34, ny), line, font=fn, fill=INK); ny += 74
+proof_footer(sheet, 140, H - 110, f('PPMontMedium', 30), mark_h=34)
+d.text((W - 140, H - 110 + 17), 'Layout proof: colours on screen are a guide. Nothing prints until you approve the final proof.', font=f('PPEBGItalic', 34), fill=MUTE, anchor='rm')
+sheet.save(os.path.join(OUT, 'PP-2026-1043_layout_proof_v1.jpg'), quality=90, dpi=(200, 200))
+
+# Page 2: production key (trim magenta, safe cyan dashed)
+HK = 4300; K = Image.new('RGB', (W, HK), (255, 255, 255)); kd = ImageDraw.Draw(K)
+yk = proof_header(K, 140, 110, W - 140, 'PRODUCTION KEY v01  ·  PP-2026-1043', 'Layout v1 panels with 1/16 in bleed  ·  trim = magenta  ·  safe 1/8 in = cyan dashed',
+                  f('PPMontSemiBold', 54), f('PPEBGItalic', 46), logo_h=78)
+items = [('sleeve_front', 6.0, 4.0, 'SLEEVE FRONT 6 x 4 in  ·  gold foil: "Happy Holidays" + rule (171M matte gold)'),
+         ('sleeve_back', 6.0, 4.0, 'SLEEVE BACK 6 x 4 in  ·  CMYK photo'),
+         ('left_panel', 5.875, 3.875, 'LEFT PANEL 5.875 x 3.875 in  ·  CMYK, shared on all versions'),
+         ('right_panel', 5.875, 3.875, 'RIGHT PANEL 5.875 x 3.875 in  ·  CMYK, variable: name + message + map + seal')]
+sc = 2350 / ld('sleeve_front').width
+pos = [(140, yk + 40), (2700, yk + 40), (140, yk + 1720), (2700, yk + 1720)]
+for (n, tw, th, t), (x, yv) in zip(items, pos):
+    im = guides(ld(n), tw, th)
+    im = im.resize((int(im.width * sc), int(im.height * sc)), Image.LANCZOS)
+    K.paste(im, (x, yv)); kd.text((x, yv + im.height + 20), t, font=f('PPMontMedium', 30), fill=INK)
+info = json.load(open(os.path.join(OUT, 'info.json')))
+kl = ['Effective ppi: ' + ', '.join(f'{k} {v:.0f}' for k, v in info['ppi'].items()),
+      'Structure check with the pressroom pending: panel and sleeve sizes may shift a few mm; tab position TBD.',
+      'Variable data per card: "Dear <first name>," + school message (Excel col D) + school map + seal. 37 school cards / 7 schools.',
+      'Type: Cormorant Garamond italic (foil title), EB Garamond (message), Montserrat (map labels). Map: our own drawing.']
+yy = yk + 3390
+for t in kl: kd.text((140, yy), t, font=f('PPEBGRegular', 36), fill=INK); yy += 50
+proof_footer(K, 140, HK - 110, f('PPMontMedium', 30), mark_h=34)
+K.save(os.path.join(OUT, 'PP-2026-1043_production_key_v01.jpg'), quality=88, dpi=(200, 200))
+import img2pdf
+with open(os.path.join(OUT, 'PP-2026-1043_Layout_Proof_v1.pdf'), 'wb') as fh:
+    fh.write(img2pdf.convert([os.path.join(OUT, 'PP-2026-1043_layout_proof_v1.jpg'), os.path.join(OUT, 'PP-2026-1043_production_key_v01.jpg')]))
+print('ok')

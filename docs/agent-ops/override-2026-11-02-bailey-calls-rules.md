@@ -1,0 +1,12 @@
+# Override 2026-11-02: rules from Austin's review of Bailey's call follow-ups
+
+Source: Austin, in chat, 2 Nov 2026, while covering for Bailey. This beats older playbooks.
+
+1. **Trade partner photos.** Trade or reseller partners may share our product photos with their own clients privately (email, DMs, proposals). They may NOT publish our photos on their website or socials, because that makes it obvious they resell us. Long term we'll build a downloadable, reseller-safe photo set: unbranded, no Peppermint props or backdrops. Until then, partners don't get an embed widget, partner page, API or MCP. The interim offer is a CSV or Markdown price and spec sheet on request.
+2. **Two-thickness quotes.** Whenever a quote shows two thicknesses (e.g. 32pt vs 48pt), attach the to-scale thickness reference image. It's optional but the default. Master files: `thickness-16-32-48pt.jpg` and `thickness-32-vs-48pt.jpg` (built 2 Nov, drawn to scale, branded). Renders must show the thickness they're labelled with, not a stack that reads thicker.
+3. **Renders.** Use Nano Banana Pro (Higgsfield `nano_banana_pro`) for customer renders. Any card render sent alongside a quote must match the quoted thickness.
+4. **AI artwork to close.** When a customer has no print-ready files, we can build them quickly with AI. Quote it as +$75. Austin may waive it if that closes the deal and keeps us on the customer's timeline.
+5. **Packaging with foil.** When raised (embossed) foil blows the budget or timeline, quote flat foil and say so plainly: "flat foil on this one, raised next time". Always ask box vendors whether raised foil is a traditional foil + emboss combination die or digital raised foil (MGI / Scodix / 3D UV). These look and cost very differently.
+6. **No freight, no quote.** Never quote a customer from a vendor price that excludes freight. Get DDP (or DAP plus a duty estimate) first.
+7. **Raised on 48pt.** A raised (embossed) element on 48pt multi-ply can flatten or crack during bonding, so treat it as a reprint risk. Offer foil deboss (pressed in) as the crisper default on 48pt and let the customer choose. Austin also suggested raised thermography as an alternative. **Open conflict:** this clashes with the existing rule "thermography doesn't go with emboss or deboss". Don't offer it until Austin confirms. It may be fine as a standalone spot-colour job with no emboss.
+8. **No scheduling until approved and paid.** Custom quotes don't go to production scheduling until the customer approves the proof and pays.

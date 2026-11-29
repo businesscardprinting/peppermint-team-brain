@@ -1,0 +1,10 @@
+# Override 2026-11-12 (Austin, Cowork, on Francis's "PP-2026-1057: $810 of $1620 required paid before vendor submission" toast): **the team may release unpaid orders to the vendor and ship them; the reminder stays until we're paid**
+
+"I think we need a way for our team to override and submit this to a vendor even if it's not paid. That's our choice, okay? As long as we keep a reminder in the admin Lovable system to make sure we get paid on the front end and on the back end, then it's fine. We still need to be able to start the vendor process because usually the people don't pay the second part until after they've received it."
+
+1. **Payment is not a hard gate for production.** Owner, admin and order_processor (Francis) may release an order to the vendor before full payment, and ship it before the balance, with a written reason. This replaces the Austin-only ship override and the "money" hard gate where that gate only meant "customer hasn't paid yet". Refunds, credits, discounts and vendor payments stay hard gates.
+2. **Never fake a deposit to open the gate.** Don't flip "50/50 deposit (sensitive customer)" as a workaround (it broke shipping on 0844 and eight other orders). Use the override.
+3. **Every released-unpaid order carries a visible amount owed** (chip on the order page plus the "Released unpaid" list) until paid in full. AR (`ar_sweep` / Helen) requests the balance at ship and reminds on the usual cadence. Still owed 14 days after delivery → Needs you for Austin.
+4. **Agents** may use the override for an order with a clear reason (repeat customer, balance due on delivery, invoice sent). Log the reason. Never mention it to the customer.
+5. Build: PAY-GATE-OVERRIDE-1 (Lovable, sent 12 Nov, `umsg_01m77j77axf3w8e6rw7mx7k2zg`). Live after Austin publishes.
+6. **PP-2026-1057 now:** deposit_5050 is on and $810 is paid, so the gate already reports can_submit = true (checked 12 Nov). Francis can submit it again today. Shipping it waits for the build or Austin's existing ship override.

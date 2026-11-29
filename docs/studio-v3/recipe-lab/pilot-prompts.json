@@ -1,0 +1,7 @@
+# STUB: moved to Google Drive (housekeeper, 12 Oct 2026 00:46 UTC run). This is not JSON; restore the file before parsing.
+
+**Drive:** `studio-v3__recipe-lab__pilot-prompts.json`, id `1i5rhR35EFqFjPYlRZ9XIJM9FaUxbdsWe`, folder "05 data files" (1-4a1g-J_41k4iRkII3T9W2DxOS6OMOOI). 6,508 bytes, md5-verified. (An earlier upload, `1xWatyXiE9g_oiUUocKpwn7S9q9cbuaTd`, decoded the \u escapes and is NOT byte-exact; ignore it.)
+
+**What it was:** the four Recipe Lab pilot render prompts of 5 Oct (wB/wC wedding suite, cB/cC Ember & Oak candle box; B = recipe in words, C = recipe + type-specimen seed as Image 1). Superseded by template v3 (`template-v3.md`, also stubbed). Lessons are in the `00-recipe-lab.md` stub.
+
+**Restore:** Google Drive `download_file_content` with the id above (base64), decode, `project_write` back to this path. Row: `claude/housekeeping/index-2026-10-12.md` (Run 00:46).

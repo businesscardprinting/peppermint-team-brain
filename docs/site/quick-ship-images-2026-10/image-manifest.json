@@ -1,0 +1,728 @@
+[
+ {
+  "id": "H-an-blackedge",
+  "target": "STD-AN-BLACKEDGE",
+  "stem": "peppermint-announcement-cards-black-edge-5x7",
+  "aspect": "4:5",
+  "alt": "Thick white 5x7 opening announcement with black painted edges leaning on slate, white envelope in front",
+  "generation_id": "mR4j8cw1640KmHYcf1LW",
+  "node_id": "bDkNF1lpyDgFkkue16CU"
+ },
+ {
+  "id": "H-an-edge",
+  "target": "STD-AN-EDGE",
+  "stem": "peppermint-announcement-cards-painted-edge-5x7",
+  "aspect": "4:5",
+  "alt": "Stack of thick white 5x7 graduation announcements with turquoise painted edges and a white envelope, on black slate",
+  "generation_id": "3bFr5m0TKuPiL0ufwqGC",
+  "node_id": "OJaHl19SODavR99GDbc6"
+ },
+ {
+  "id": "H-an-kraft",
+  "target": "STD-AN-KRAFT",
+  "stem": "peppermint-announcement-cards-kraft-white-ink-5x7",
+  "aspect": "4:5",
+  "alt": "Brown kraft 5x7 moving announcement printed in white ink on a kraft envelope, on black slate",
+  "generation_id": "to3gYxOolgfGyWWpBFcJ",
+  "node_id": "DApMQMxWF6ZqqAdI1e8S"
+ },
+ {
+  "id": "H-an-natural",
+  "target": "STD-AN-NATURAL",
+  "stem": "peppermint-announcement-cards-natural-5x7",
+  "aspect": "4:5",
+  "alt": "Cream uncoated 5x7 birth announcement with a black-and-white photo of a newborn's feet and a cream envelope, on black slate",
+  "generation_id": "6UOA1kANoV6IinRz8PRu",
+  "node_id": "BfgpNbSnbJuwRFxa7N7T"
+ },
+ {
+  "id": "H-an-pearl",
+  "target": "STD-AN-PEARL",
+  "stem": "peppermint-announcement-cards-pearl-5x7",
+  "aspect": "4:5",
+  "alt": "Pearl shimmer 5x7 engagement announcement in sage script on its open white envelope, on black slate",
+  "generation_id": "iHiIF9AoaxBqr311XiZ9",
+  "node_id": "ntKXVC2GLJm17zrSiLah"
+ },
+ {
+  "id": "H-an-suede",
+  "target": "STD-AN-SUEDE",
+  "stem": "peppermint-announcement-cards-soft-touch-5x7",
+  "aspect": "4:5",
+  "alt": "Matte forest green soft-touch 5x7 business announcement in cream serif with a green envelope, on black slate",
+  "generation_id": "SWb88oNURLHO9VRYBite",
+  "node_id": "JSS7DZK3v2C0KzVojutl"
+ },
+ {
+  "id": "H-bc-dual",
+  "target": "STD-BC-DUAL",
+  "stem": "peppermint-dual-raised-business-cards-gold-foil-gloss-navy",
+  "aspect": "4:5",
+  "alt": "Navy soft-touch business card with a raised gold foil wordmark and raised clear gloss arcs, a second card leaning on black slate",
+  "generation_id": "iOKF69yv7zsbJCJofvTo",
+  "node_id": "W69DE6p2yICRZASZ9nRf"
+ },
+ {
+  "id": "H-bc-duo",
+  "target": "STD-BC-DUO",
+  "stem": "peppermint-dual-raised-business-cards-two-foils-black",
+  "aspect": "4:5",
+  "alt": "Black soft-touch business cards with a raised silver foil name and a raised gold foil rule and mark, on black slate",
+  "generation_id": "c8EkVVzZqPK2GSm7wy24",
+  "node_id": "oELla6WzkcWD71cyxSy4"
+ },
+ {
+  "id": "H-bc-natural",
+  "target": "STD-BC-NATURAL",
+  "stem": "peppermint-natural-cream-business-cards",
+  "aspect": "4:5",
+  "alt": "Warm cream uncoated business cards printed in terracotta and charcoal beside a graphite pencil on black slate",
+  "generation_id": "xcXugDnD7ZOsXT7xr7Y8",
+  "node_id": "qcGci4U8v8lS61OgLnXk"
+ },
+ {
+  "id": "H-bc-pearl",
+  "target": "STD-BC-PEARL",
+  "stem": "peppermint-pearl-business-cards-shimmer",
+  "aspect": "4:5",
+  "alt": "White pearl shimmer business card printed in blush and charcoal, with a blush back card, on black slate",
+  "generation_id": "6m8HaQzat9x3MYGiy1vF",
+  "node_id": "QjLsKDQLDRJuk7tBbkOl"
+ },
+ {
+  "id": "H-env-a",
+  "target": "STD-ENV-A",
+  "stem": "peppermint-a7-a2-return-address-envelopes",
+  "aspect": "4:5",
+  "alt": "Two natural-cream A7 and A2 envelopes printed with a \"The Abernathys\" return address, overlapping on black slate",
+  "generation_id": "nxzJY5I5nk18FyW8ZH0R",
+  "node_id": "9GhQZJw7kXteurkJjHW3",
+  "post": "cleaned"
+ },
+ {
+  "id": "H-env-linen",
+  "target": "STD-ENV10-LINEN",
+  "stem": "peppermint-no10-envelopes-linen",
+  "aspect": "4:5",
+  "alt": "A white linen-finish #10 envelope with a green \"Marlowe & Pine\" return address lying on matching linen letterhead on black slate",
+  "generation_id": "DGxv3YheQb7s3DYk5HMx",
+  "node_id": "YyYlWx57hcU2gA7n6FIr",
+  "post": "raw"
+ },
+ {
+  "id": "H-env-opaque",
+  "target": "STD-ENV10-OPAQUE",
+  "stem": "peppermint-no10-business-envelopes-opaque",
+  "aspect": "4:5",
+  "alt": "Two white #10 business envelopes on black slate, one face up with a navy \"HALDEN STUDIO\" return address, one showing its open flap",
+  "generation_id": "pjaBSg5iqaH7NtwjprsB",
+  "node_id": "hdQvRuIE1hg5j4Kt3xjv",
+  "post": "cleaned"
+ },
+ {
+  "id": "H-gc",
+  "target": "/greeting-cards page",
+  "stem": "peppermint-folded-greeting-cards-5x7",
+  "aspect": "4:5",
+  "alt": "Folded black soft-touch 5x7 greeting card standing open with raised gold foil Thank you script and a black envelope, on black slate",
+  "generation_id": "4MTbxnTFsx1jioYR0Pid",
+  "node_id": "SEXkQFG9FbtyTQqOzBQb"
+ },
+ {
+  "id": "H-hol-kraft",
+  "target": "STD-HOL-KRAFT",
+  "stem": "peppermint-business-holiday-cards-kraft",
+  "aspect": "4:5",
+  "alt": "A brown kraft 5x7 holiday card printed in white ink with snowflakes and \"Happy Holidays\", with a kraft envelope and a pine sprig on black slate",
+  "generation_id": "FxQslpB4innqKe1JWDOS",
+  "node_id": "r9B7j9Ja0yKFEUnABCmu",
+  "post": "cleaned"
+ },
+ {
+  "id": "H-hol-natural",
+  "target": "STD-HOL-NATURAL",
+  "stem": "peppermint-business-holiday-cards-natural",
+  "aspect": "4:5",
+  "alt": "A cream 5x7 business holiday card with a green fir branch and \"Season's greetings from Fernwood\", on a cream envelope on black slate",
+  "generation_id": "D3h12nzPkz38XW9xZlos",
+  "node_id": "sv6pw3oezlR7oGc6vXf6",
+  "post": "cleaned"
+ },
+ {
+  "id": "H-hol-pearl",
+  "target": "STD-HOL-PEARL",
+  "stem": "peppermint-business-holiday-cards-pearl",
+  "aspect": "4:5",
+  "alt": "A pearl-shimmer 5x7 holiday card printed \"Joy\" in silver-grey serif with a small star, on a white envelope on black slate",
+  "generation_id": "FYSGagl1kw3dWvIFr7Ht",
+  "node_id": "x6omAwBxrDQWiNcigK7D",
+  "post": "cleaned"
+ },
+ {
+  "id": "H-hol-suede",
+  "target": "STD-HOL-SUEDE",
+  "stem": "peppermint-business-holiday-cards-soft-touch",
+  "aspect": "4:5",
+  "alt": "A forest-green soft-touch 5x7 holiday card printed \"Merry & Bright\" in cream serif, beside a green envelope on black slate",
+  "generation_id": "EiAZgzXmIs7FhGj0z6dP",
+  "node_id": "EsS2MFJWBDvtA7UszPMa",
+  "post": "cleaned"
+ },
+ {
+  "id": "H-inv-blackedge",
+  "target": "STD-AN-BLACKEDGE (invitations page)",
+  "stem": "peppermint-standard-wedding-invitations-black-edge-5x7",
+  "aspect": "4:5",
+  "alt": "Thick white 5x7 black-tie wedding invitation with black painted edges leaning on slate, white envelope in front",
+  "generation_id": "pjeBahJlnFvq8tLibPOm",
+  "node_id": "XgU83K4SLJPrGHeh2TkN"
+ },
+ {
+  "id": "H-inv-edge",
+  "target": "STD-AN-EDGE (invitations page)",
+  "stem": "peppermint-standard-wedding-invitations-painted-edge-5x7",
+  "aspect": "4:5",
+  "alt": "Stack of thick white 5x7 wedding invitations with metallic gold painted edges and a white envelope, on black slate",
+  "generation_id": "2tlGT6wISPGEOT5CujN4",
+  "node_id": "73uWac2BSJUcYSNiF8lv"
+ },
+ {
+  "id": "H-inv-kraft",
+  "target": "STD-AN-KRAFT (invitations page)",
+  "stem": "peppermint-standard-wedding-invitations-kraft-5x7",
+  "aspect": "4:5",
+  "alt": "Brown kraft 5x7 wedding invitation printed in white ink with a laurel, on a kraft envelope, on black slate",
+  "generation_id": "5NbsY5KjhEhwZSAvD1Wx",
+  "node_id": "0bMocstUmvHgMX40G5zb"
+ },
+ {
+  "id": "H-inv-natural",
+  "target": "STD-AN-NATURAL (invitations page)",
+  "stem": "peppermint-standard-wedding-invitations-natural-5x7",
+  "aspect": "4:5",
+  "alt": "Cream 5x7 garden wedding invitation with terracotta wildflower drawings, a cream envelope and dried grass, on black slate",
+  "generation_id": "wT5jyKpvoUeIyH07ykoU",
+  "node_id": "btgBQfAL2taHtJQHSWBw"
+ },
+ {
+  "id": "H-inv-pearl",
+  "target": "STD-AN-PEARL (invitations page)",
+  "stem": "peppermint-standard-wedding-invitations-pearl-5x7",
+  "aspect": "4:5",
+  "alt": "Pearl shimmer 5x7 wedding invitation in script and serif with an olive sprig on a white envelope, on black slate",
+  "generation_id": "8Ev0JZrzo8HrvMws9CU6",
+  "node_id": "rskcgArgFpi4rlkYBzUG"
+ },
+ {
+  "id": "H-inv-suede",
+  "target": "STD-AN-SUEDE (invitations page)",
+  "stem": "peppermint-standard-party-invitations-soft-touch-5x7",
+  "aspect": "4:5",
+  "alt": "Black soft-touch 5x7 dinner party invitation in cream type with a black envelope, on black slate",
+  "generation_id": "5XJftnFBELuVNHyt2x8B",
+  "node_id": "p2n5crmpy813lb0LJzNt"
+ },
+ {
+  "id": "H-lh-linen",
+  "target": "STD-LH-LINEN",
+  "stem": "peppermint-letterhead-70lb-linen",
+  "aspect": "4:5",
+  "alt": "A thin linen-finish 8.5x11 letterhead with a green \"Marlowe & Pine\" header and a curling corner, beside a folded copy on black slate",
+  "generation_id": "y2XjxCuGzWslgpaGIUfH",
+  "node_id": "gWBpVwQWZRddoY2VCQWr",
+  "post": "raw"
+ },
+ {
+  "id": "H-lh-opaque",
+  "target": "STD-LH-OPAQUE",
+  "stem": "peppermint-letterhead-70lb-opaque",
+  "aspect": "4:5",
+  "alt": "A thin white 8.5x11 letterhead sheet with a navy \"HALDEN STUDIO\" header and letter text, over a matching #10 envelope on black slate",
+  "generation_id": "EMbwEtt6mfnVWSKL4vKi",
+  "node_id": "58Th9wKH7fds09hTIHcO",
+  "post": "cleaned"
+ },
+ {
+  "id": "H-note-blackcore",
+  "target": "STD-NOTE-BLACKCORE",
+  "stem": "peppermint-flat-note-cards-black-core",
+  "aspect": "4:5",
+  "alt": "Two thick white black-core A2 note cards with a \"JN\" monogram, the black middle layer showing as a fine line along each cut edge, beside a white envelope on black slate",
+  "generation_id": "BeiUocVs1IMboDLjBuaf",
+  "node_id": "paw64KLzHZeqsTAP9idu",
+  "post": "cleaned"
+ },
+ {
+  "id": "H-note-edge",
+  "target": "STD-NOTE-EDGE",
+  "stem": "peppermint-flat-note-cards-painted-edge",
+  "aspect": "4:5",
+  "alt": "Two thick white A2 note cards printed \"Merci\" with turquoise painted edges, beside a white envelope on black slate",
+  "generation_id": "kXZbOX6bF2KK3WaoDWg1",
+  "node_id": "uTn5047lY2YLLY4koyPH",
+  "post": "raw"
+ },
+ {
+  "id": "H-note-kraft",
+  "target": "STD-NOTE-KRAFT",
+  "stem": "peppermint-flat-note-cards-kraft",
+  "aspect": "4:5",
+  "alt": "A brown kraft A2 flat note card printed in white ink with a wildflower drawing and \"thanks a bunch\", beside a kraft envelope on black slate",
+  "generation_id": "i1tioKPhIQyCxcmSbIdm",
+  "node_id": "QhOSqoYZ8PowY2DN5yQz",
+  "post": "raw"
+ },
+ {
+  "id": "H-note-natural",
+  "target": "STD-NOTE-NATURAL",
+  "stem": "peppermint-flat-note-cards-natural-cream",
+  "aspect": "4:5",
+  "alt": "A cream uncoated A2 note card printed with the name \"Margot Ellis\", on a cream envelope with a black fountain pen on black slate",
+  "generation_id": "8ZDANVL9S5InQUVw8eSo",
+  "node_id": "JDSMFMznuWXZ07jEP5JN",
+  "post": "cleaned"
+ },
+ {
+  "id": "H-note-pearl",
+  "target": "STD-NOTE-PEARL",
+  "stem": "peppermint-flat-note-cards-pearl",
+  "aspect": "4:5",
+  "alt": "Flat pearl shimmer A2 note card reading With love on an open white envelope, on black slate",
+  "generation_id": "FaklSZyxafE14C68K58N",
+  "node_id": "bwq4F5PgSUWrvEdtK7C7",
+  "post": "raw"
+ },
+ {
+  "id": "H-note-silk",
+  "target": "STD-NOTE-SILK",
+  "stem": "peppermint-flat-note-cards-silk",
+  "aspect": "4:5",
+  "alt": "Flat navy silk-laminated A2 thank you note card on a matching navy envelope, on black slate",
+  "generation_id": "IUVyYLROxpJ3pQkEgZ03",
+  "node_id": "V1ptlhOxX1T39IQD6gvq",
+  "post": "raw"
+ },
+ {
+  "id": "H-note-suede",
+  "target": "STD-NOTE-SUEDE",
+  "stem": "peppermint-flat-note-cards-soft-touch",
+  "aspect": "4:5",
+  "alt": "A charcoal soft-touch A2 flat note card with a small cream \"AE\" monogram, beside a charcoal envelope on black slate",
+  "generation_id": "bJayJYGLHlxgFDqiYDyr",
+  "node_id": "n152SWSXhycQV4BMDona",
+  "post": "cleaned"
+ },
+ {
+  "id": "H-pc-blackcore",
+  "target": "STD-PC-BLACKCORE",
+  "stem": "peppermint-postcards-black-core-triplex",
+  "aspect": "4:5",
+  "alt": "Two thick white Gallery Night postcards with a black middle layer showing as a black line on every cut edge, on black slate",
+  "generation_id": "5QyIp49DrlLxk6tZFVcF",
+  "node_id": "vEK8OHXTPeg3DXcFvPRk"
+ },
+ {
+  "id": "H-pc-classic",
+  "target": "STD-PC-CLASSIC",
+  "stem": "peppermint-postcards-16pt-matte",
+  "aspect": "4:5",
+  "alt": "Two 4x6 matte postcards on black slate: the front shows a misty coastal cliff photo with no glare, the second shows a printed back with a stamp box and address lines",
+  "generation_id": "U2B19mtP2YDqP0sJRaNE",
+  "node_id": "eUZiWIZJxrPgYt8pYqdk"
+ },
+ {
+  "id": "H-pc-dual",
+  "target": "STD-PC-DUAL",
+  "stem": "peppermint-postcards-raised-foil-and-gloss",
+  "aspect": "4:5",
+  "alt": "A black soft-touch 5x7 postcard with NOCTURNE in raised gold foil and a starfield of raised clear gloss dots and stars around it, on black slate",
+  "generation_id": "H5liB6uSsAeXHTB3WZLc",
+  "node_id": "8NQJGUvX5ZRTk0B9tAuf"
+ },
+ {
+  "id": "H-pc-edge",
+  "target": "STD-PC-EDGE",
+  "stem": "peppermint-postcards-painted-edge-32pt",
+  "aspect": "4:5",
+  "alt": "Two thick 32pt white 4x6 postcards with coral painted edges, one printed with a coral striped sun, overlapping on black slate",
+  "generation_id": "C5EUVNNDwoNA3funqwAN",
+  "node_id": "zfOcQvFbEpisqy8quc8q"
+ },
+ {
+  "id": "H-pc-foil",
+  "target": "STD-PC-FOIL",
+  "stem": "peppermint-postcards-hot-foil",
+  "aspect": "4:5",
+  "alt": "A deep navy silk 5x7 postcard with Merci hot-stamped in flat mirror-bright rose-gold foil script, on black slate",
+  "generation_id": "8H29jPVPuGgCP5CkPC1f",
+  "node_id": "G5D3JXLdNKPoYLUonGQC"
+ },
+ {
+  "id": "H-pc-kraft",
+  "target": "STD-PC-KRAFT",
+  "stem": "peppermint-postcards-brown-kraft",
+  "aspect": "4:5",
+  "alt": "Two brown kraft 4x6 postcards printed in white ink and forest green: Saturday Market above a hand-drawn basket of vegetables, fibres and flecks visible",
+  "generation_id": "dQKK9VsKsq39eQ89PIdo",
+  "node_id": "zjpBjGAPdCrCrngVGC8x"
+ },
+ {
+  "id": "H-pc-natural",
+  "target": "STD-PC-NATURAL",
+  "stem": "peppermint-postcards-natural-cream",
+  "aspect": "4:5",
+  "alt": "A warm cream uncoated 5x7 postcard with a line drawing of a coffee cup and Fernwood Caf\u00e9, now roasting, in charcoal and rust, a pencil beside it on slate",
+  "generation_id": "6OwZobwyRb8rZPabeq4G",
+  "node_id": "vuukx2yy4a8oSC4ROHXW"
+ },
+ {
+  "id": "H-pc-pearl",
+  "target": "STD-PC-PEARL",
+  "stem": "peppermint-postcards-pearl-shimmer",
+  "aspect": "4:5",
+  "alt": "Two pearlescent 5x7 postcards reading Spring Collection with pale lilac sweet-pea drawings, one leaning on a slate block, a soft shimmer across the white stock",
+  "generation_id": "CacDpVw6lTbR0Jvfdjyf",
+  "node_id": "ylnQ5nrqfnkYwliuuoFK"
+ },
+ {
+  "id": "H-pc-rfoil",
+  "target": "STD-PC-RFOIL",
+  "stem": "peppermint-postcards-raised-gold-foil",
+  "aspect": "4:5",
+  "alt": "A black soft-touch 5x7 postcard with Grand Opening and two thin rules in raised polished gold foil that catches the light, on black slate",
+  "generation_id": "z2poNADgZMJPTnIhauB3",
+  "node_id": "Y5k6nspchPm3CwmZtEUK"
+ },
+ {
+  "id": "H-pc-rsuv",
+  "target": "STD-PC-RSUV",
+  "stem": "peppermint-postcards-raised-spot-gloss",
+  "aspect": "4:5",
+  "alt": "A deep plum soft-touch 5x7 postcard printed with a perfume bottle; raised clear gloss on the bottle alone makes it glassy against the matte card",
+  "generation_id": "AzIP2dWAmnw6cQBRAOCx",
+  "node_id": "nrTE0cNqplZquUwon2PA"
+ },
+ {
+  "id": "H-pc-silk",
+  "target": "STD-PC-SILK",
+  "stem": "peppermint-postcards-silk-laminate",
+  "aspect": "4:5",
+  "alt": "Two silk-laminated postcards with a white ceramic vase photo on cobalt blue, one flat and one leaning on a slate block, with a soft satin sheen",
+  "generation_id": "6E1PLwqWcWbsNDciOD8K",
+  "node_id": "JocbNlyBdWhFSJPi6lyt"
+ },
+ {
+  "id": "H-pc-suede",
+  "target": "STD-PC-SUEDE",
+  "stem": "peppermint-postcards-soft-touch-suede",
+  "aspect": "4:5",
+  "alt": "A 5x7 soft-touch postcard with a single persimmon photo on a deep black background, dead matte with no glare, on black slate",
+  "generation_id": "untmtQ32dIjlicE8sQn5",
+  "node_id": "nlI3kBw7lzqybce1f9Bw"
+ },
+ {
+  "id": "H-rack",
+  "target": "STD-RACK",
+  "stem": "peppermint-rack-cards-3-5x8-5",
+  "aspect": "4:5",
+  "alt": "Two 3.5x8.5 high-gloss rack cards for Salt & Cedar Spa with a stacked-stones photo, one in a clear acrylic holder and one flat on black slate",
+  "generation_id": "UhkEIsuK9Mq7lLr3ha5y",
+  "node_id": "r5tYKGB4xb7zO1tETc8P"
+ },
+ {
+  "id": "H-tag-blackedge",
+  "target": "STD-TAG-BLACKEDGE",
+  "stem": "peppermint-hang-tags-black-edge",
+  "aspect": "4:5",
+  "alt": "Two thick white 2x3.5 hang tags with black painted edges and a \"Fieldhouse Bindery\" wordmark, drilled holes, on black slate",
+  "generation_id": "RbzTG6TvQlQcgnwibWfK",
+  "node_id": "RFA4NsfcRKbqmvvARm5J",
+  "post": "cleaned"
+ },
+ {
+  "id": "H-tag-dual",
+  "target": "STD-TAG-DUAL",
+  "stem": "peppermint-hang-tags-raised-foil-and-gloss",
+  "aspect": "4:5",
+  "alt": "Two navy soft-touch 2x3.5 hang tags with a raised gold foil \"Odile\" wordmark and raised clear gloss arcs, drilled holes, on black slate",
+  "generation_id": "7NdPOYWFb0D29nVu8g7A",
+  "node_id": "P6vxrj5t8pi2rD2bd7RO",
+  "post": "raw"
+ },
+ {
+  "id": "H-tag-foil",
+  "target": "STD-TAG-FOIL",
+  "stem": "peppermint-hang-tags-hot-foil",
+  "aspect": "4:5",
+  "alt": "Two black silk 2x3.5 hang tags with \"MAISON\" hot-stamped in flat gold foil and drilled holes, one leaning on a slate block",
+  "generation_id": "BcbRjJgzXQYHHs9fI1pY",
+  "node_id": "9Uhi9SvspE14qk0GHZuo",
+  "post": "cleaned"
+ },
+ {
+  "id": "H-tag-kraft",
+  "target": "STD-TAG-KRAFT",
+  "stem": "peppermint-hang-tags-kraft-white-ink",
+  "aspect": "4:5",
+  "alt": "Three brown kraft 2x3.5 hang tags printed in white ink with a bee and \"Small Batch\", drilled holes, on an oatmeal linen cloth over black slate",
+  "generation_id": "JfVi29foEcMoH0HjP3za",
+  "node_id": "3ETaz6ssJXdPzgGiqVrO",
+  "post": "cleaned"
+ },
+ {
+  "id": "H-tag-natural",
+  "target": "STD-TAG-NATURAL",
+  "stem": "peppermint-hang-tags-natural-cream",
+  "aspect": "4:5",
+  "alt": "Two cream uncoated 2x3.5 hang tags printed \"Hearth Candle Co.\" in rust ink with drilled holes, beside an amber candle jar on black slate",
+  "generation_id": "xujzsJoOBsyG1hTbD6Gw",
+  "node_id": "buEtO2sV4yv7ZqXqu6V7",
+  "post": "cleaned"
+ },
+ {
+  "id": "H-tag-rsuv",
+  "target": "STD-TAG-RSUV",
+  "stem": "peppermint-hang-tags-raised-spot-gloss",
+  "aspect": "4:5",
+  "alt": "Two black soft-touch 2x3.5 hang tags with a glossy raised clear leaf pattern and a small \"Verdance\" wordmark, drilled holes, on black slate",
+  "generation_id": "QSbwGfYEcFRYE4ksTuN5",
+  "node_id": "f0nwWwXHPEkabJrt4LAN",
+  "post": "cleaned"
+ },
+ {
+  "id": "H-tag-silk",
+  "target": "STD-TAG-SILK",
+  "stem": "peppermint-hang-tags-silk",
+  "aspect": "4:5",
+  "alt": "Three deep-teal silk-laminated 2x3.5 hang tags with a white \"K\u014den Apparel\" logo and drilled holes, in a row on black slate",
+  "generation_id": "jaWKJ00YnyihdVFldx3n",
+  "node_id": "QGDrziuQNbZC0wdLuZWT",
+  "post": "raw"
+ },
+ {
+  "id": "H-tag-suede",
+  "target": "STD-TAG-SUEDE",
+  "stem": "peppermint-hang-tags-soft-touch",
+  "aspect": "4:5",
+  "alt": "Two black soft-touch 2x3.5 hang tags with a white \"ASHBY & OAK\" wordmark and drilled holes, one leaning on a slate block",
+  "generation_id": "ttfQxnQe5cn0PsgJuZZC",
+  "node_id": "lTYOvsn5E5aCYMNChgo2",
+  "post": "cleaned"
+ },
+ {
+  "id": "G-colours",
+  "target": "colours",
+  "stem": "peppermint-custom-pantone-spot-colours",
+  "aspect": "3:2",
+  "alt": "White card printed with terracotta, sage green and ink blue spot-colour blocks",
+  "generation_id": "L3yXuQhIopBoBfmGgblC",
+  "node_id": null
+ },
+ {
+  "id": "G-cotton",
+  "target": "cotton",
+  "stem": "peppermint-custom-cotton-papers",
+  "aspect": "3:2",
+  "alt": "Four thick cotton cards in grey, white, blush and black fanned on black slate",
+  "generation_id": "ic3hZmF57y7eQCWJoUMp",
+  "node_id": null
+ },
+ {
+  "id": "G-edges",
+  "target": "edges",
+  "stem": "peppermint-custom-gilded-painted-edges",
+  "aspect": "3:2",
+  "alt": "Stack of thick white cotton cards with polished gold gilded edges",
+  "generation_id": "54KEFdxBT5lHgDaMvtXa",
+  "node_id": null
+ },
+ {
+  "id": "G-emboss",
+  "target": "emboss",
+  "stem": "peppermint-custom-blind-emboss-cotton",
+  "aspect": "3:2",
+  "alt": "Thick bone-white cotton card with a large blind-embossed letter M raised from the surface",
+  "generation_id": "f3R7OFGELjKLnJKmQybP",
+  "node_id": null
+ },
+ {
+  "id": "G-hotfoil",
+  "target": "hot-foil",
+  "stem": "peppermint-custom-hot-foil-stamping-cotton",
+  "aspect": "3:2",
+  "alt": "Thick white cotton card hot foil stamped in copper with a leaf crest and the word Atelier",
+  "generation_id": "WozolFUV8AWsCAY4aGDJ",
+  "node_id": null
+ },
+ {
+  "id": "G-letterpress",
+  "target": "letterpress",
+  "stem": "peppermint-custom-letterpress-cotton",
+  "aspect": "3:2",
+  "alt": "Thick white cotton card letterpress printed with the word Bonjour in deep red, pressed into the paper",
+  "generation_id": "vMYdGzER2eEQk1r51kLV",
+  "node_id": null
+ },
+ {
+  "id": "G-size",
+  "target": "size",
+  "stem": "peppermint-custom-die-cut-shapes",
+  "aspect": "3:2",
+  "alt": "White cotton cards die-cut as an arch, a circle and a scalloped rectangle on black slate",
+  "generation_id": "ePDYXFSgzA6UEjU81Dc8",
+  "node_id": null
+ },
+ {
+  "id": "G-suite",
+  "target": "suite",
+  "stem": "peppermint-custom-wedding-suite-rsvp",
+  "aspect": "3:2",
+  "alt": "Wedding invitation suite with an invitation, RSVP card, details card and grey envelope on black slate",
+  "generation_id": "phLGIrUhCD2M7XHpBW9p",
+  "node_id": null
+ },
+ {
+  "id": "T-blackcore",
+  "target": "blackcore",
+  "stem": "peppermint-stock-swatch-32pt-black-core-triplex",
+  "aspect": "3:2",
+  "alt": "Corner of a thick 32pt black-core card on black slate, the cut edge showing white, black and white layers",
+  "generation_id": "xwV03KziTbiukwgmZbMs",
+  "node_id": "BHruUeOc4JeEW4JUZ2xy"
+ },
+ {
+  "id": "T-blackedge",
+  "target": "blackedge",
+  "stem": "peppermint-stock-swatch-32pt-black-edge",
+  "aspect": "3:2",
+  "alt": "Three thick white 32pt cards fanned on black slate, each cut edge painted black",
+  "generation_id": "L3DjTAbA6Mmm46gyMjf6",
+  "node_id": null
+ },
+ {
+  "id": "T-classic",
+  "target": "classic",
+  "stem": "peppermint-stock-swatch-16pt-matte-white",
+  "aspect": "3:2",
+  "alt": "Corner of a bright-white 16pt matte card on black slate, smooth surface with no glare",
+  "generation_id": "dL0w0MGPL9fcTlJXezwJ",
+  "node_id": null
+ },
+ {
+  "id": "T-dual",
+  "target": "dual",
+  "stem": "peppermint-stock-swatch-raised-foil-and-gloss",
+  "aspect": "3:2",
+  "alt": "Navy soft-touch card with a raised gold foil circle ringed by raised clear gloss arcs",
+  "generation_id": "MuWaeDYruGma6BxVbLdr",
+  "node_id": null
+ },
+ {
+  "id": "T-duo",
+  "target": "duo",
+  "stem": "peppermint-stock-swatch-two-raised-foils",
+  "aspect": "3:2",
+  "alt": "Black soft-touch card with two raised foil bands, one gold and one silver",
+  "generation_id": "yK1YF9jYrtb5g5VvB4pE",
+  "node_id": null
+ },
+ {
+  "id": "T-edge",
+  "target": "edge",
+  "stem": "peppermint-stock-swatch-32pt-painted-edge",
+  "aspect": "3:2",
+  "alt": "Three thick white 32pt cards fanned on black slate, each cut edge painted coral red",
+  "generation_id": "is0qUtVE67SGhoAxS86G",
+  "node_id": null
+ },
+ {
+  "id": "T-foil",
+  "target": "foil",
+  "stem": "peppermint-stock-swatch-hot-foil-on-silk",
+  "aspect": "3:2",
+  "alt": "Deep green silk card with a flat, mirror-bright gold hot foil band",
+  "generation_id": "nv2F7f4vBnJ895c07AqT",
+  "node_id": null
+ },
+ {
+  "id": "T-kraft",
+  "target": "kraft",
+  "stem": "peppermint-stock-swatch-18pt-brown-kraft",
+  "aspect": "3:2",
+  "alt": "Corner of a brown kraft card with visible fibres and flecks, the word hello printed in white ink",
+  "generation_id": "3YvlzggeWIP0AasXJmIX",
+  "node_id": null
+ },
+ {
+  "id": "T-linen",
+  "target": "linen",
+  "stem": "peppermint-stock-swatch-70lb-linen",
+  "aspect": "3:2",
+  "alt": "Corner of a thin white linen-finish sheet curling off black slate, woven texture visible",
+  "generation_id": "XNzR3155R2iYgF5Ubjt6",
+  "node_id": null
+ },
+ {
+  "id": "T-natural",
+  "target": "natural",
+  "stem": "peppermint-stock-swatch-14pt-natural-cream",
+  "aspect": "3:2",
+  "alt": "Corner of a warm-cream uncoated card on black slate showing its soft natural tooth",
+  "generation_id": "o3mSK1wrQaysrn0ggx4Y",
+  "node_id": null
+ },
+ {
+  "id": "T-opaque",
+  "target": "opaque",
+  "stem": "peppermint-stock-swatch-70lb-premium-opaque",
+  "aspect": "3:2",
+  "alt": "Corner of a thin bright-white text-weight sheet curling gently off black slate",
+  "generation_id": "yGBXRkJKqsKAMf12qTN5",
+  "node_id": null
+ },
+ {
+  "id": "T-pearl",
+  "target": "pearl",
+  "stem": "peppermint-stock-swatch-14pt-pearl-shimmer",
+  "aspect": "3:2",
+  "alt": "Corner of a white pearlescent card on black slate, a soft pearly shimmer where the light falls",
+  "generation_id": "sJYoSXFAWEZP5MpS6wrz",
+  "node_id": null
+ },
+ {
+  "id": "T-rfoil",
+  "target": "rfoil",
+  "stem": "peppermint-stock-swatch-raised-gold-foil",
+  "aspect": "3:2",
+  "alt": "Black soft-touch card crossed by a band of raised gold foil that stands up from the surface",
+  "generation_id": "Dd83OGIcsUZNQwznX4Q2",
+  "node_id": null
+ },
+ {
+  "id": "T-rsuv",
+  "target": "rsuv",
+  "stem": "peppermint-stock-swatch-raised-clear-gloss",
+  "aspect": "3:2",
+  "alt": "Black soft-touch card with three stripes of raised clear gloss catching the light",
+  "generation_id": "Gr92wnOTamJZrP90prvV",
+  "node_id": null
+ },
+ {
+  "id": "T-silk",
+  "target": "silk",
+  "stem": "peppermint-stock-swatch-16pt-silk-laminate",
+  "aspect": "3:2",
+  "alt": "Corner of a navy 16pt silk-laminated card on black slate with a soft satin sheen",
+  "generation_id": "m5xrVqME4q92rYXlT6Ht",
+  "node_id": null
+ },
+ {
+  "id": "T-suede",
+  "target": "suede",
+  "stem": "peppermint-stock-swatch-19pt-soft-touch-suede",
+  "aspect": "3:2",
+  "alt": "Corner of a charcoal soft-touch suede card on black slate, deep matte velvet surface",
+  "generation_id": "Ey1pnbVagodDTsO3ynJl",
+  "node_id": null
+ }
+]

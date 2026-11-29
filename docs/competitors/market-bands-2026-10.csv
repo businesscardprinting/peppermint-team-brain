@@ -1,0 +1,11 @@
+# ARCHIVED to Google Drive — stub
+
+This doc was moved out of the project on 2026-10-05 (Austin's "clean it now" sweep, 11:25 UTC) to keep the project under its size cap. Nothing was lost: the Drive copy was checked byte-for-byte before this stub replaced it.
+
+- **Original path:** `claude/competitors/market-bands-2026-10.csv`
+- **Drive id(s):** `1o1qRByLB6GZ91keBL0B8l5ZBLnP-OJYM`
+- **Drive folder:** Peppermint Project Archive › 05 data files
+- **What it was:** Market price bands CSV, Peppermint vs competitor low/median/high. Drive copy has LF line endings
+- **Open items at archive time:** none
+
+To read it: `mcp__Google_Drive__download_file_content` with the id (returns base64). To restore it: decode and `project_write` the full text back to this path. Index: `claude/housekeeping/index-2026-10-05.md`.

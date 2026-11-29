@@ -1,0 +1,36 @@
+# Override 18 Oct 2026: Peppermint Type System + wordmark (Austin)
+
+- **Live site fonts: HOLD (Austin, 18 Oct, latest verdict).** The custom fonts are "not perfectly clean and refined yet", and Austin will not release them "half-assed".
+  - The live site keeps PP Kyoto, PP Air and PP Air Mono exactly as before TYPE-SYSTEM-1.
+  - Only two parts of the system go live:
+    - the new vector wordmark;
+    - Peppermint Hand, used sparingly for genuine handwritten notes and never forced across the site.
+  - The custom fonts stay in the repo behind `?type=peppermint`, for preview only. They do not go live until Austin approves a refined version, which should be a designer pass in proper type tools against the quality bar below.
+  - Lovable job: TYPE-SYSTEM-3. Publishing is Austin's.
+- **Planned system, held back until refined.**
+  - Press: Light for headlines, Regular for small headings, Heavy for emphasis.
+  - Press Italic: accent words in red #E2402F.
+  - Grotesk: Regular for body text, Medium for UI.
+  - Spec Mono: labels, prices, tabular figures.
+  - Hand: notes only (this one is live now).
+- **Quality bar (Austin, 18 Oct): "We want to impress a typography designer".** Custom fonts must never be broken or cramped for the sake of being custom. Before any font ships, measure it against a benchmark text face (Inter for sans, a text serif for Press):
+  - **Text weight:** the Regular stem should be about 0.16 × x-height. Never semibold-dark.
+  - **Spacing:** the text n–n gap should be at least 0.55 × the n counter.
+  - **Kerning:** a few hundred classic pairs only, never blanket negative.
+  - **Figures:** at cap height.
+  - **Tracking:** no negative tracking on body text. Headlines get at most −0.02em.
+  - **Proof:** render it in a browser at real sizes on dark and light, side by side with the benchmark.
+- **Logo.** The logo is wordmark-led and live in both type modes. It is controlled by its own constant, `LOGO`, separate from the fonts.
+  - The coral swirl is the i-dot.
+  - The e–p join sits at the crossbar, with the e left open.
+  - The t has a flick.
+  - It is built on the real 2025 logo vectors. Never redraw or re-typeset it.
+  - It must always be an inline vector SVG, never text or a font.
+  - The SVG must be flat (no `<g transform>`), because builders drop transforms. That is how the i-dot went missing on 18 Oct.
+  - The swirl alone is the favicon, app icon and seals. The icon-in-front lockup is secondary.
+- **Swirl.** The swirl's slight asymmetry is intentional (the designer's choice, per Austin). Never "true" it to even 60° arms; that makes it a generic asterisk.
+  - Small-size and container treatments (candy disc, seal, card fan) are proposed in the studies and await Austin's verdict.
+- **Headlines (for when the custom system returns).** Headlines prefer the lighter Press weights. Thin hairlines stay out of small headings.
+- **Marks.** One light stroke weight across the whole set: emboss and deboss were lightened to match foil, die cut and edge.
+- **Studio.** The Studio canvas, customer designs and print output never change fonts because of the site system.
+- **Files.** Status: `claude/brand/type-system/00-status.md`.

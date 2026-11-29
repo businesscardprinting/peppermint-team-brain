@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Working with your AI teammates · Peppermint team guide</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,600&family=Instrument+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+@page { size: 8.5in 11in; margin: 0; }
+:root{
+  --ink:#141414; --ink2:#3d3d3d; --muted:#6f6c69; --faint:#a29e9a;
+  --paper:#ffffff; --tint:#f6f4f2; --tint2:#efece8; --line:#e4e0dc;
+  --coral:#FF584D; --coral-ink:#d8382e; --coral-soft:#ffe9e6;
+  --indigo:#4f46e5; --indigo-soft:#eceafd; --amber:#b7791f; --amber-soft:#fbf1df;
+  --green:#21825a; --green-soft:#e3f3ea;
+  --serif:"Fraunces", Georgia, serif; --sans:"Instrument Sans", "Helvetica Neue", Arial, sans-serif; --mono:"DM Mono", ui-monospace, Menlo, monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:10.4pt;line-height:1.48;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.page{width:8.5in;height:11in;position:relative;overflow:hidden;page-break-after:always;padding:0.62in 0.7in 0.75in}
+.page:last-child{page-break-after:auto}
+.head{display:flex;justify-content:space-between;align-items:center;margin-bottom:0.32in;color:var(--muted);font-size:8pt;letter-spacing:.06em;text-transform:uppercase}
+.head .logo{height:13px;color:var(--ink)}
+.foot{position:absolute;left:.7in;right:.7in;bottom:.4in;display:flex;justify-content:space-between;color:var(--faint);font-size:7.6pt;font-family:var(--mono)}
+.eyebrow{font-family:var(--mono);font-size:8pt;letter-spacing:.08em;text-transform:uppercase;color:var(--coral-ink);margin:0 0 6px}
+h1{font-family:var(--serif);font-weight:400;font-size:30pt;line-height:1.08;letter-spacing:-.01em;margin:0 0 12px;text-wrap:balance}
+h2{font-family:var(--serif);font-weight:400;font-size:21pt;line-height:1.12;margin:0 0 10px;text-wrap:balance}
+h3{font-size:11pt;font-weight:600;margin:0 0 4px}
+p{margin:0 0 8px;max-width:6.4in}
+.lede{font-size:12pt;color:var(--ink2);max-width:6.2in;margin-bottom:16px}
+.small{font-size:8.6pt;color:var(--muted)}
+ul,ol{margin:4px 0 8px;padding-left:18px}
+li{margin:0 0 4px}
+b,strong{font-weight:600}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.card{border:1px solid var(--line);border-radius:14px;padding:13px 14px;background:#fff}
+.card.tint{background:var(--tint);border-color:transparent}
+.pill{display:inline-block;font-family:var(--mono);font-size:7.4pt;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:99px;vertical-align:middle}
+.live{background:var(--green-soft);color:var(--green)}
+.soon{background:var(--amber-soft);color:var(--amber)}
+.next{background:var(--indigo-soft);color:var(--indigo)}
+.owner{background:var(--tint2);color:var(--ink2)}
+.num{font-family:var(--mono);font-size:8pt;color:var(--coral-ink);font-weight:500}
+table{border-collapse:collapse;width:100%;font-size:9.4pt}
+th{text-align:left;font-weight:600;font-size:8pt;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:none}
+kbd{font-family:var(--mono);font-size:8pt;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;background:#fff}
+.say{font-family:var(--serif);font-style:italic;color:var(--ink2)}
+.callout{border-left:3px solid var(--coral);background:var(--coral-soft);padding:10px 14px;border-radius:0 10px 10px 0;margin:10px 0}
+.illus{font-family:var(--mono);font-size:7pt;color:var(--faint);text-transform:uppercase;letter-spacing:.06em;margin-top:5px}
+
+/* cover */
+.cover{background:var(--ink);color:#fff;padding:.9in .85in}
+.cover .logo{height:26px;color:#fff}
+.cover h1{color:#fff;font-size:44pt;font-weight:300;margin-top:2.3in}
+.cover h1 em{font-style:italic;color:var(--coral)}
+.cover .sub{font-size:13pt;color:#cfcac5;max-width:5.4in}
+.cover .meta{position:absolute;left:.85in;bottom:.8in;font-family:var(--mono);font-size:8.5pt;color:#9b9590;line-height:1.7}
+.cover .swirl{position:absolute;right:-1.4in;top:1.2in;width:6.4in;opacity:.12}
+
+/* UI mock pieces */
+.ui{border:1px solid var(--line);border-radius:16px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.04),0 10px 30px rgba(0,0,0,.06);overflow:hidden}
+.ui .bar{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line);font-size:8.5pt;color:var(--muted)}
+.ui .tabs{display:flex;gap:4px;padding:8px 12px 0}
+.ui .tab{font-size:8.6pt;padding:5px 10px;border-radius:99px;color:var(--muted)}
+.ui .tab.on{background:var(--ink);color:#fff}
+.row{display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:center;padding:9px 12px;border-top:1px solid var(--line)}
+.thumb{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#2b2a28,#55524e)}
+.thumb.c{background:linear-gradient(135deg,#f3d9c9,#e7b9a1)}
+.thumb.g{background:linear-gradient(135deg,#d9d3c4,#b7ad96)}
+.rt{font-size:9pt;font-weight:600}
+.rs{font-size:8pt;color:var(--muted)}
+.btn{display:inline-block;font-size:8pt;font-weight:600;padding:5px 10px;border-radius:9px;background:var(--ink);color:#fff;white-space:nowrap}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn.coral{background:var(--coral);color:#fff}
+.chip{display:inline-block;font-size:7.6pt;padding:2px 8px;border-radius:99px;background:var(--tint2);color:var(--ink2);margin-right:3px}
+.chip.agent{background:var(--indigo-soft);color:var(--indigo)}
+.chip.amber{background:var(--amber-soft);color:var(--amber)}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px}
+.tile{border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.tile .n{font-family:var(--mono);font-size:15pt;font-weight:500;line-height:1}
+.tile .l{font-size:7.8pt;color:var(--ink2);margin-top:3px}
+.tile .s{font-size:7pt;color:var(--muted)}
+.dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:4px;vertical-align:middle}
+.dot.r{background:var(--coral)} .dot.a{background:#d99a2b} .dot.g{background:var(--green)}
+.nextbar{margin:12px;background:var(--ink);color:#fff;border-radius:14px;padding:11px 13px;display:flex;gap:10px;align-items:center}
+.nextbar .av{width:26px;height:26px;border-radius:50%;background:var(--coral);flex:none}
+.nextbar .e{font-family:var(--mono);font-size:7pt;color:#bdb7b1;letter-spacing:.05em;text-transform:uppercase}
+.nextbar .t{font-size:9.2pt;font-weight:600}
+.nextbar .w{font-size:7.6pt;color:#bdb7b1}
+.step{display:grid;grid-template-columns:22px 1fr;gap:8px;padding:6px 0;border-top:1px dashed var(--line);font-size:8.6pt}
+.step:first-child{border-top:none}
+.ico{width:22px;height:22px;border-radius:7px;background:var(--indigo-soft);color:var(--indigo);display:grid;place-items:center;font-family:var(--mono);font-size:8pt}
+.ico.am{background:var(--amber-soft);color:var(--amber)}
+.ctrl{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px}
+.ctrl span{font-size:7.4pt;border:1px solid var(--line);border-radius:99px;padding:2px 8px;color:var(--ink2)}
+.ctrl span.on{border-color:var(--coral);color:var(--coral-ink);background:var(--coral-soft)}
+.phone{width:2.55in;border:1px solid var(--line);border-radius:28px;padding:12px;background:#fff;box-shadow:0 10px 30px rgba(0,0,0,.07)}
+.flow{display:grid;grid-template-columns:1fr 42px 1fr;align-items:center;gap:6px}
+.arrow{font-family:var(--mono);color:var(--coral);text-align:center;font-size:16pt;line-height:1}
+.daystep{display:grid;grid-template-columns:34px 1fr;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.daystep:first-child{border-top:none}
+.daystep .k{font-family:var(--serif);font-size:20pt;color:var(--coral);line-height:1}
+.check li{list-style:none;position:relative;padding-left:20px}
+.check li::before{content:"";position:absolute;left:0;top:3px;width:11px;height:11px;border:1.5px solid var(--ink);border-radius:3px}
+.check{padding-left:0}
+.roleh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.roleh .who{font-family:var(--serif);font-size:14pt}
+.tight td,.tight th{padding:4px 8px}
+.r9{gap:10px}
+.r9 .card{padding:9px 12px}
+.r9 .card p:last-child{margin:0}
+</style></head>
+<body>
+
+<!-- 1 COVER -->
+<section class="page cover">
+  {{LOGO}}
+  <svg class="swirl" viewBox="0 0 192.545 163.162"><path fill="#FF584D" d="{{MARK}}"/></svg>
+  <h1>Working with your <em>AI teammates</em></h1>
+  <p class="sub">A getting-started guide to the Peppermint admin: your queue, Bob, the Agent Journal, and the new tools rolling out now. How to use them every day, and how your judgement trains the agents.</p>
+  <div class="meta">For Bailey, Francis, Tom, Aurora, our new operations manager, and Austin<br>Version 1 · 29 October 2026 · Internal only, please don't forward outside the team</div>
+</section>
+
+<!-- 2 WHY -->
+<section class="page">
+  <div class="head">{{LOGO}}<span>Why we're doing this</span></div>
+  <p class="eyebrow">A note from Austin</p>
+  <h1>The agents do the routine work. You bring the taste and judgement.</h1>
+  <p class="lede">Over the last weeks we've moved a lot of repetitive work to AI agents: first quotes, follow-ups, order nudges, file checks, print-file prep. That's not about replacing anyone. It frees each of us for the work that needs a person: reading a customer, making the call on a finish, catching what's off in a proof, and keeping our standard very particular.</p>
+  <div class="grid2">
+    <div class="card tint"><h3>What the agents are good at</h3><ul><li>Doing the same careful thing a hundred times a day</li><li>Pulling every detail of a quote or order together in seconds</li><li>Drafting replies, checking files, chasing what's stuck</li><li>Never forgetting a follow-up</li></ul></div>
+    <div class="card tint"><h3>What only you can do</h3><ul><li>Taste: which paper, which foil, what feels premium</li><li>Judgement: when to bend, when to push back, when to call</li><li>Relationships: the customer remembers a person</li><li>Teaching: every correction you give makes them better for everyone</li></ul></div>
+  </div>
+  <div class="callout"><b>The deal:</b> the agents work in the open and report back to you: what they did, what they decided, what they're unsure about. You steer them: approve, correct, redirect, and turn good corrections into rules. The tools in this guide are where that conversation happens. They only pay off if we use them every day.</div>
+  <h3 style="margin-top:14px">How to read this guide</h3>
+  <p>Each feature has a label: <span class="pill live">Live</span> you can use it today · <span class="pill soon">Arriving</span> built and switching on with the next admin update · <span class="pill next">Next</span> being built this week. Things only Austin sees are marked <span class="pill owner">Austin only</span>. Pictures are illustrations; your screen may look slightly different.</p>
+  <div class="foot"><span>Peppermint · Working with your AI teammates</span><span>2</span></div>
+</section>
+
+<!-- 3 HOW IT WORKS -->
+<section class="page">
+  <div class="head">{{LOGO}}<span>How it fits together</span></div>
+  <p class="eyebrow">The two-way loop</p>
+  <h2>Agents report up. People steer down. Both happen in the admin.</h2>
+  <div class="flow" style="margin:14px 0 18px">
+    <div class="card"><h3>Agents → you</h3><ul><li><b>Questions</b> that need a person land as cards in <b>My queue</b></li><li><b>Reports</b>: every step an agent took on a quote or order, in the <b>Agent Journal</b></li><li><b>Flags</b>: assumptions and files it couldn't open, shown in amber</li><li><b>Signed notes</b>: every agent note says which agent wrote it</li></ul></div>
+    <div class="arrow">⇄</div>
+    <div class="card"><h3>You → agents</h3><ul><li><b>Decide</b> a card: one button, or hand it to someone</li><li><b>Grade</b> a step: 👍 / 👎 and a reason</li><li><b>Redirect</b>: tell the agent what to do instead; it acts on its next run</li><li><b>Make it a rule</b>: a good correction becomes a standing rule (Austin approves)</li></ul></div>
+  </div>
+  <h3>Who's on the team (the agents)</h3>
+  <table>
+    <tr><th>Agent</th><th>What it does</th><th>Where you'll meet it</th></tr>
+    <tr><td><b>Bob</b></td><td>Your assistant. Reads the record you're on, drafts, checks files, makes renders, changes quotes with your OK.</td><td>Bottom-right of every admin page</td></tr>
+    <tr><td><b>Quote Autopilot</b></td><td>Writes and sends first quotes, reworks quotes on request.</td><td>Quote threads, Journal, cards</td></tr>
+    <tr><td><b>Quote Closer</b></td><td>Follows up on sent quotes and answers questions to help them close.</td><td>Quote threads</td></tr>
+    <tr><td><b>Orders Autopilot</b></td><td>Carries paid orders through proofs, nudges and handoffs.</td><td>Order threads, Journal</td></tr>
+    <tr><td><b>Plate Room</b></td><td>Our prepress engine: plates and print-ready files from approved proofs.</td><td>Files, Review Desk</td></tr>
+    <tr><td><b>Taskmaster</b></td><td>Keeps the board moving: reminders, triage, who-owns-what.</td><td>My queue, morning emails</td></tr>
+  </table>
+  <div class="callout" style="margin-top:14px">Agents sign everything they write. If a note or message in a thread came from an agent, it says which one. If something looks wrong, open the <b>Agent Journal</b> on that record to see why it did it.</div>
+  <div class="foot"><span>Peppermint · Working with your AI teammates</span><span>3</span></div>
+</section>
+
+<!-- 4 YOUR DAY -->
+<section class="page">
+  <div class="head">{{LOGO}}<span>Your day</span></div>
+  <p class="eyebrow">The daily rhythm</p>
+  <h2>Six steps, about the same every day</h2>
+  <div style="margin-top:10px">
+    <div class="daystep"><div class="k">1</div><div><h3>Open My queue</h3><p>It's the first page you land on. Check the strip at the top (your numbers) <span class="pill next">Next</span> and the <b>Mine</b> tab.</p></div></div>
+    <div class="daystep"><div class="k">2</div><div><h3>Work Mine from the top down</h3><p>Each card says, in one sentence, what's needed and has the button that moves it forward. Oldest and most urgent come first. If it's not yours, <b>Hand to…</b> the right person instead of leaving it.</p></div></div>
+    <div class="daystep"><div class="k">3</div><div><h3>Check Calls today</h3><p>Booked consults and calls, with who's leading each one. Press <b>I'll take this one</b> if you're covering.</p></div></div>
+    <div class="daystep"><div class="k">4</div><div><h3>On every record, read the Next step first</h3><p>At the top of each quote, order and ticket: whose move it is, what happens if nobody acts, and the one button to press. <span class="pill soon">Arriving</span></p></div></div>
+    <div class="daystep"><div class="k">5</div><div><h3>Use Bob for the heavy lifting</h3><p>Summaries, drafts, file checks, renders, quote changes. Give it the outcome you want and the facts it can't know. You stay the professional: read, edit, send.</p></div></div>
+    <div class="daystep"><div class="k">6</div><div><h3>Teach as you go</h3><p>When an agent gets something right or wrong, thumb it and say why. Two seconds of feedback saves the same mistake tomorrow, for everyone.</p></div></div>
+  </div>
+  <div class="card tint" style="margin-top:12px"><h3>Rule of thumb</h3><p style="margin:0">If you find yourself writing to Austin on WhatsApp about a quote or order, stop: put it on the record (a note, a card, or Hand to Austin). If it isn't on the record, the agents and the rest of the team can't see it.</p></div>
+  <div class="foot"><span>Peppermint · Working with your AI teammates</span><span>4</span></div>
+</section>
+
+<!-- 5 MY QUEUE -->
+<section class="page">
+  <div class="head">{{LOGO}}<span>My queue</span></div>
+  <p class="eyebrow">Live · your landing page</p>
+  <h2>My queue: everything that needs you, in one list</h2>
+  <div class="grid2" style="grid-template-columns:1.15fr 1fr;align-items:start;margin-top:8px">
+    <div>
+      <div class="ui">
+        <div class="bar"><b style="color:var(--ink)">Queue</b><span style="margin-left:auto">See it as… <span class="pill owner">Austin only</span></span></div>
+        <div class="tabs"><span class="tab on">Mine · 6</span><span class="tab">Team</span><span class="tab">Calls today · 2</span></div>
+        <div style="height:6px"></div>
+        <div class="row"><div class="thumb c"></div><div><div class="rt">Reply to Georgia: envelope paper question</div><div class="rs">Customer · waiting 5 h · <span class="chip">yours</span></div></div><span class="btn">Reply</span></div>
+        <div class="row"><div class="thumb"></div><div><div class="rt">Approve proof v2 before it goes to Kat</div><div class="rs">Prepress · due today · <span class="chip agent">Orders Autopilot</span></div></div><span class="btn">Review</span></div>
+        <div class="row"><div class="thumb g"></div><div><div class="rt">Discount over 15% asked: needs Austin</div><div class="rs">Founder · <span class="chip amber">Needs Austin</span></div></div><span class="btn ghost">Hand to…</span></div>
+        <div class="row"><div class="thumb"></div><div><div class="rt">Customer sent 2 files the agent hasn't opened</div><div class="rs">Customer · 1 h</div></div><span class="btn">Open</span></div>
+      </div>
+      <div class="illus">Illustration · sample cards</div>
+    </div>
+    <div>
+      <h3>The three tabs</h3>
+      <p><b>Mine</b>: cards you own. This is your to-do list.<br><b>Team</b>: everyone's open cards, so you can help or see what's stuck.<br><b>Calls today</b>: today's calls and consults with the lead for each.</p>
+      <h3>Reading a card</h3>
+      <ul>
+        <li>One plain sentence: what's needed.</li>
+        <li><b>Lane</b> (customer, production, prepress, founder) and <b>owner</b>.</li>
+        <li>A button that actually does the job. No dead buttons.</li>
+        <li><b>Needs Austin</b>: above your authority (money, big discounts, pricing rules, new vendors). Hand it up with your pick and a reason.</li>
+        <li><b>Stale</b>: old cards get swept so the list stays honest.</li>
+      </ul>
+      <h3>Hand to…</h3>
+      <p>Moves a card to a teammate, sets them as owner and leaves an internal note so they know why. Use it rather than ignoring a card that isn't yours.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Peppermint · Working with your AI teammates</span><span>5</span></div>
+</section>
+
+<!-- 6 RECORD PAGES + JOURNAL -->
+<section class="page">
+  <div class="head">{{LOGO}}<span>Quotes, orders and tickets</span></div>
+  <p class="eyebrow">Arriving with the next update</p>
+  <h2>Every record reads the same way: next step, one timeline, the facts</h2>
+  <div class="grid2" style="grid-template-columns:1.1fr 1fr;align-items:start;margin-top:8px">
+    <div>
+      <div class="ui">
+        <div class="bar"><b style="color:var(--ink)">PP-2026-0903</b> · Bryan @ Lipton Coins · foil labels</div>
+        <div class="nextbar"><div class="av"></div><div><div class="e">Next step · your move, Francis · due 14:00</div><div class="t">Approve proof v1 and release to production</div><div class="w">If nobody acts: Orders Autopilot nudges at 14:00 · Hold stops it</div></div><span class="btn coral" style="margin-left:auto">Release</span></div>
+        <div style="padding:0 12px 10px">
+          <div class="step"><div class="ico">✉</div><div><b>Bryan</b>: "I want to be sure these are done with a matte finish, not glossy." <span class="rs">16:24</span></div></div>
+          <div class="step"><div class="ico">✓</div><div><span class="chip agent">Quote Autopilot</span> Set matte gold foil and posted a note. <span class="rs">17:10</span></div></div>
+          <div class="step"><div class="ico">$</div><div>Paid · 500 labels <span class="rs">18:21</span></div></div>
+          <div class="step"><div class="ico am">▸</div><div class="rs">Agent log · 6 steps (folded)</div></div>
+        </div>
+      </div>
+      <div class="illus">Illustration</div>
+    </div>
+    <div>
+      <h3>Next step bar</h3>
+      <p>Whose move it is, the one thing to do, and what happens if nobody acts. Press the button, or <b>Hold</b> to stop a timer, or <b>Hand to…</b>.</p>
+      <h3>One timeline</h3>
+      <p>Customer messages, calls, notes and agent actions in one place. Agent work is folded into an <b>Agent log</b> so the customer conversation stays readable.</p>
+      <h3>Facts, then More</h3>
+      <p>Customer, specs in plain lines, options and files on the side. Everything else sits under <b>More</b>.</p>
+      <div class="card tint"><h3>Preview mode</h3><p style="margin:0">When Austin uses <b>See it as…</b> to check your view, it's read-only. Nothing can be posted as you.</p></div>
+    </div>
+  </div>
+  <h2 style="margin-top:20px;font-size:17pt">The Agent Journal <span class="pill live">Live</span></h2>
+  <div class="grid2" style="grid-template-columns:1fr 1.1fr;align-items:start">
+    <div>
+      <p>On every quote and order, the Journal shows the agent's chain of thinking in plain English: what it <b>saw</b>, what it <b>assumed</b>, what it <b>decided</b> and why, and what it <b>sent</b>.</p>
+      <p><b>Things to check</b> sit at the top in amber: assumptions and files it couldn't open. Resolve them or fix them.</p>
+      <p>Also on <b>/admin/agents → Journal</b>: everything that needs a look across the shop.</p>
+    </div>
+    <div class="card">
+      <div class="step"><div class="ico am">?</div><div><b>Assumed a white front: no art yet</b><div class="rs">Quote Autopilot · confidence medium</div><div class="ctrl"><span>👍</span><span class="on">👎 Didn't read the files</span><span>Grade 1–5</span><span>What should it have done?</span><span class="on">Redirect</span><span>Make this a rule</span></div></div></div>
+      <p class="small" style="margin:8px 0 0"><b>Redirect</b> sends the agent an instruction it acts on next run, e.g. <span class="say">"Use his art: black front and back, 4 names. Resend today."</span>&nbsp;Its reply appears under the step.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Peppermint · Working with your AI teammates</span><span>6</span></div>
+</section>
+
+<!-- 7 BOB -->
+<section class="page">
+  <div class="head">{{LOGO}}<span>Bob, your assistant</span></div>
+  <p class="eyebrow">Live · bottom-right of every admin page</p>
+  <h2>Bob reads the record you're on and does the heavy lifting</h2>
+  <div class="grid2" style="margin-top:6px">
+    <div>
+      <h3>What Bob can do</h3>
+      <ul>
+        <li>Summarise a quote or order and say what's next</li>
+        <li>Draft customer and vendor messages (always as drafts: you press Send)</li>
+        <li>Check print files: size, bleed, resolution, fonts, colour</li>
+        <li>Change a quote you already agreed (<b>Change the quote</b>), or ask for fresh pricing (<b>Requote this quote</b>)</li>
+        <li>Make renders and image previews; ask the Plate Room for print-ready files</li>
+        <li>Find past jobs by customer or company, read screenshots you paste</li>
+        <li>Ping a teammate, request files from a customer</li>
+      </ul>
+      <h3>The safety rails</h3>
+      <ul>
+        <li><b>Drafts only</b> for anything a customer or vendor sees.</li>
+        <li><b>Go cards</b> before anything costly or anything acting on customer text. One use, 15 minutes.</li>
+        <li><b>Firewall</b> warnings if a draft mentions something customers must never see.</li>
+        <li>A daily budget shows in Bob's header; amber at 80%.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Ask well: four habits</h3>
+      <ol>
+        <li><b>Be on the record</b> or give the number: "On PP-2026-0858…"</li>
+        <li><b>Say the outcome</b>, not just the problem.</li>
+        <li><b>Give the facts it can't know</b>: what was agreed by phone, the deadline, who should do it.</li>
+        <li><b>One big job per message.</b></li>
+      </ol>
+      <table style="margin-top:6px">
+        <tr><th>Instead of…</th><th>Try…</th></tr>
+        <tr><td>"I need print files now"</td><td>"Make print-ready files from proof 3, front and back CMYK plus a spot UV mask, Plate Room, today."</td></tr>
+        <tr><td>"send updated quote"</td><td>"Change the quote: add 250 on 70lb at $195, agreed with Axel by text."</td></tr>
+        <tr><td>"what's going on here"</td><td>"Summarise this order: what we promised, what's blocking, and what I do first."</td></tr>
+      </table>
+      <div class="callout"><b>Talk instead of type.</b> Your spoken requests carry far more context than typed one-liners, and context is what makes Bob good. Use the mic in Bob's text box or dictation (Wispr Flow). <span class="pill next">Next</span> hold-to-talk on phones, and Bob reads back the record before acting if a number and a name don't match.</div>
+    </div>
+  </div>
+  <p class="small">Full Bob guide (shortcut buttons, canvas, Inspect and pins, files, troubleshooting): <b>/admin/training → AI Assistant</b>.</p>
+  <div class="foot"><span>Peppermint · Working with your AI teammates</span><span>7</span></div>
+</section>
+
+<!-- 8 COMING NEXT: STRIP + DECK -->
+<section class="page">
+  <div class="head">{{LOGO}}<span>Coming this week</span></div>
+  <p class="eyebrow">Next · being built now</p>
+  <h2>Your numbers at a glance, and one decision at a time</h2>
+  <h3 style="margin-top:6px">1 · Your role strip, on top of My queue</h3>
+  <p>A slim row of 3–5 live numbers that tell you whether your part of the business is healthy. Click a number to open exactly the list behind it.</p>
+  <div class="ui" style="margin:6px 0 4px"><div class="tiles">
+    <div class="tile"><div class="n">4</div><div class="l"><span class="dot r"></span>Past ship date</div><div class="s">oldest 3 d</div></div>
+    <div class="tile"><div class="n">2</div><div class="l"><span class="dot a"></span>Vendor not accepted</div><div class="s">oldest 26 h</div></div>
+    <div class="tile"><div class="n">5</div><div class="l">Paid, not released</div><div class="s">oldest 9 h</div></div>
+    <div class="tile"><div class="n">0</div><div class="l">Shipping problems</div><div class="s">All clear</div></div>
+  </div></div>
+  <div class="illus">Illustration · the Orders view</div>
+  <table style="margin-top:8px">
+    <tr><th style="width:24%">Your view</th><th>What you'll see</th></tr>
+    <tr><td><b>Client lead</b> (Bailey)</td><td>Calls today · customers waiting on your reply · proofs waiting on the customer · cards that came up to you · things you sent up to Austin</td></tr>
+    <tr><td><b>Orders</b> (Francis)</td><td>Past ship date · vendor not accepted · paid, not released · shipping problems · unpaid in production</td></tr>
+    <tr><td><b>Design</b> (Tom, Aurora)</td><td>Your Review Desk items · revisions requested · proofs to make · past due</td></tr>
+    <tr><td><b>Ops lead</b> (new operations manager)</td><td>Customers waiting on us · past ship date · stuck 48 h · overdue by person · vendor not accepted</td></tr>
+    <tr><td><b>Founder</b> (Austin)</td><td>Waiting on you · decisions that reached you this week vs last (we want this going down) · customers waiting · money waiting · stale cards</td></tr>
+  </table>
+  <h3 style="margin-top:14px">2 · The Deck: one decision per screen, by voice or tap</h3>
+  <div class="grid2" style="grid-template-columns:1fr 1.5fr;align-items:start">
+    <div class="phone">
+      <div class="rs">3 of 7 · Mine</div>
+      <div class="rt" style="margin:4px 0 2px">Kat @ Spirit of America</div>
+      <div style="font-size:9pt;margin-bottom:6px">Which logo direction for the fold-over card?</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><div class="thumb c" style="width:auto;height:58px"></div><div class="thumb" style="width:auto;height:58px"></div></div>
+      <div class="rs" style="margin:6px 0">"Is the logo upside down when folded?"</div>
+      <div class="rs"><b>Agent's pick:</b> B (reads right when folded)</div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:8px"><span class="btn">A</span><span class="btn">B</span><span class="btn ghost">Skip</span><span class="btn ghost">Hand to…</span><span class="btn coral">Hold to talk</span></div>
+    </div>
+    <div>
+      <ul>
+        <li>A <b>Deck</b> button on My queue shows your cards one at a time, with the picture first, three facts, the customer's last words and the agent's pick.</li>
+        <li>Tap a choice, or <b>hold to talk</b>: <span class="say">"Go with B, and tell her we'll flip the back so it reads right."</span></li>
+        <li>Bob reads back a numbered plan. You have <b>10 seconds to undo</b>, then it acts and moves to the next card.</li>
+        <li>Money, big discounts, pricing, new vendors and source files <b>always wait for an explicit Confirm</b>. Your customer messages stay drafts.</li>
+        <li><b>Send up with my pick</b>: when a card is above your authority, choose the option you'd go with and why. Austin sees "Came up from Bailey: her pick + reason" and can agree in one tap.</li>
+        <li>Every time you pick between two designs, your choice and reason train the agents' taste. That's what we hire you for.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>Peppermint · Working with your AI teammates</span><span>8</span></div>
+</section>
+
+<!-- 9 RULES -->
+<section class="page">
+  <div class="head">{{LOGO}}<span>Ground rules</span></div>
+  <p class="eyebrow">These never bend</p>
+  <h2>Six rules that keep customers safe and the agents honest</h2>
+  <div class="grid2 r9" style="margin-top:8px">
+    <div class="card"><p class="num">01</p><h3>The firewall</h3><p>Customers never see vendor or factory names, costs, margins, where things are made, freight routes, fulfilment partners or broker details. Bob warns you; you still check before Send.</p></div>
+    <div class="card"><p class="num">02</p><h3>One voice per customer</h3><p>Before you message a customer, check the thread: if an agent or a teammate is mid-conversation (a hold shows above the composer), hand off rather than send a second message.</p></div>
+    <div class="card"><p class="num">03</p><h3>Everything lives on the record</h3><p>Every customer message goes through the admin thread. Calls, WhatsApp and phone agreements get a note on the quote or order. If it's not on the record, it didn't happen.</p></div>
+    <div class="card"><p class="num">04</p><h3>Money and rules are Austin's</h3><p>Refunds, credits, discounts over 15%, pricing rules, new vendors, publishing the site and releasing source files go to Austin. Hand them up with your pick.</p></div>
+    <div class="card"><p class="num">05</p><h3>Customers get previews, not source files</h3><p>Proofs and renders are rasters with our logo. Never send vectors, print-ready files or plates to a customer.</p></div>
+    <div class="card"><p class="num">06</p><h3>No promised in-hand dates</h3><p>Production and shipping times are estimates. Say what we expect, never guarantee a delivery day.</p></div>
+  </div>
+  <div class="callout" style="margin-top:10px"><b>When an agent gets it wrong:</b> fix the customer-facing part first, then 👎 the step in the Journal with the reason and what it should have done. If it's a pattern, tick <b>Make this a rule</b>. Don't just quietly fix it, or it will happen again tomorrow.</div>
+  <h3 style="margin-top:12px">Who decides what</h3>
+  <table class="tight">
+    <tr><th style="width:62%">Decision</th><th>Who</th></tr>
+    <tr><td>Customer replies, proof notes, file requests, renders, hand-offs</td><td>You (Bob drafts, you send)</td></tr>
+    <tr><td>Quote changes you agreed with the customer, discounts up to 15%</td><td>You, with <b>Change the quote</b></td></tr>
+    <tr><td>Discounts over 15%, refunds, credits, reprint cost splits</td><td>Austin: send up with your pick</td></tr>
+    <tr><td>Pricing rules, new vendors, publishing the site, source-file releases</td><td>Austin only</td></tr>
+  </table>
+  <div class="foot"><span>Peppermint · Working with your AI teammates</span><span>9</span></div>
+</section>
+
+<!-- 10 ROLE CARDS -->
+<section class="page">
+  <div class="head">{{LOGO}}<span>Your quick card</span></div>
+  <p class="eyebrow">By role</p>
+  <h2>What to focus on, and what to try first</h2>
+  <div class="grid2" style="margin-top:8px">
+    <div class="card"><div class="roleh"><span class="who">Bailey</span><span class="small">Client lead · consults · taste</span></div>
+      <ul><li>Lead your calls in <b>Calls today</b>; note what was agreed on the record right after.</li><li>Answer customers waiting on you first.</li><li>Use <b>Send up with my pick</b> for anything above your authority.</li><li>Your A/B picks and reasons are training data: give the reason every time.</li></ul>
+      <p class="say">Try: "Summarise everything we know about this customer before my call at 3."</p></div>
+    <div class="card"><div class="roleh"><span class="who">Francis</span><span class="small">Orders · vendors · shipping</span></div>
+      <ul><li>Start with <b>Past ship date</b> and <b>Vendor not accepted</b>.</li><li>Use Bob's file check before replying to a printer's complaint.</li><li>Release paid orders from the Next step bar.</li><li>Put vendor agreements on the order as a note.</li></ul>
+      <p class="say">Try: "Check all the print files on this order and draft the vendor reply."</p></div>
+    <div class="card"><div class="roleh"><span class="who">Tom &amp; Aurora</span><span class="small">Design · prepress · Review Desk</span></div>
+      <ul><li>Work your Review Desk items by due time.</li><li>Use Inspect with pins for precise revisions (P to pin, then Revise).</li><li>👍 / 👎 every render and layout version with a reason chip.</li><li>Ask the Plate Room for print-ready files from approved proofs.</li></ul>
+      <p class="say">Try: "Layout concepts: 3 fronts, 3 backs, letterpress, one colour, lots of air."</p></div>
+    <div class="card"><div class="roleh"><span class="who">Operations manager</span><span class="small">The board · exceptions · people</span></div>
+      <ul><li>Live in <b>Team</b> and your Ops strip: customers waiting, stuck work, overdue by person.</li><li>Unblock or <b>Hand to…</b> rather than doing it yourself.</li><li>Read <b>/admin/agents → Journal → Needs a look</b> daily.</li><li>Goal: fewer decisions reaching Austin each week.</li></ul>
+      <p class="say">Try: "Which orders have been stuck more than two days, and who owns each?"</p></div>
+  </div>
+  <div class="card tint" style="margin-top:12px"><div class="roleh"><span class="who">Austin</span><span class="small">Founder · growth · the calls only he can make</span></div><p style="margin:0">Mine holds the founder lane; the Deck is built for voice. <span class="pill owner">Austin only</span> See it as… (any teammate's view, read-only), Command log (every instruction → what the agents did → whether the customer paid), and the founder sections (marketing, finance, AI, system).</p></div>
+  <div class="foot"><span>Peppermint · Working with your AI teammates</span><span>10</span></div>
+</section>
+
+<!-- 11 THIS WEEK + HELP -->
+<section class="page">
+  <div class="head">{{LOGO}}<span>Getting started</span></div>
+  <p class="eyebrow">Your first week</p>
+  <h2>Try each of these once this week</h2>
+  <div class="grid2" style="margin-top:8px">
+    <div>
+      <ul class="check">
+        <li>Clear your <b>Mine</b> tab to zero at least once.</li>
+        <li><b>Hand to…</b> one card that isn't yours, with a note.</li>
+        <li>Ask Bob for a summary of a quote before you reply to it.</li>
+        <li>Run a <b>file check</b> through Bob on a real order.</li>
+        <li>Talk to Bob once instead of typing (mic or dictation).</li>
+        <li>Open the <b>Agent Journal</b> on one quote and read the story.</li>
+        <li>Give three agent steps a 👍 or 👎 <b>with a reason</b>.</li>
+        <li>Write one <b>Redirect</b> when an agent should have done something differently.</li>
+        <li>When the Deck arrives: clear five cards with it.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="card"><h3>Stuck? In this order:</h3><ol><li>Ask Bob: <span class="say">"What should I do instead?"</span></li><li>Check the record's Next step and Journal.</li><li>Hand the card to the right person with a note.</li><li>Then Austin, on the record (not WhatsApp) unless it's urgent.</li></ol></div>
+      <div class="card" style="margin-top:12px"><h3>Tell us what's broken</h3><p style="margin:0">👎 in Bob, the <b>Feedback on AI</b> button in Bob's header, or a note to Austin. Screenshots help. Every report gets fixed or answered, and you'll get an email when it's ready to re-check.</p></div>
+      <div class="card" style="margin-top:12px"><h3>Where to find more</h3><p style="margin:0"><b>/admin/training</b> has the full Bob guide and the prepress guide. This guide will be updated as the new tools switch on.</p></div>
+    </div>
+  </div>
+  <div class="callout" style="margin-top:16px;font-size:11pt"><span style="font-family:var(--serif);font-size:14pt">Very particular printing</span> starts with very particular people. The agents give you time back. Spend it on the customer, the craft, and teaching them to do it our way.</div>
+  <div class="foot"><span>Peppermint · Working with your AI teammates</span><span>11</span></div>
+</section>
+
+</body></html>

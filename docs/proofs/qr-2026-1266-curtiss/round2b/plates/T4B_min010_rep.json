@@ -1,0 +1,13 @@
+{
+ "name": "T4_B_min010",
+ "black_pct": 20.6,
+ "line_mm": {
+  "p10": 0.1,
+  "median": 0.112,
+  "mean": 0.118,
+  "p90": 0.144
+ },
+ "build": "Recraft trace of his mockup veins, inverted: black lines cut out of 179M; no foil-neck cleanup (failing allowed)",
+ "px_per_mm": 100.0,
+ "printed_black_pct": 18.4
+}

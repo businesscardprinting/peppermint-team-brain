@@ -1,0 +1,758 @@
+# PP-2026-1043 · right-panel map engine (v2, Orders Autopilot run 376 F1, 16 Nov 2026)
+# ONE FILE, THREE MODULES. Split at the "#### FILE:" markers into scripts/<name> before running.
+# Inputs (download with agent_commands files.sign, order 5c6a9a74-586d-43da-9be9-15731b060d8d):
+#   quote-attachments/messages/order-5c6a9a74-.../agent-17943811*-PP-2026-1043_right_panel_<school>_v01.jpg  (6 v1 renders -> extract_geo.py)
+#   quote-attachments/messages/order-5c6a9a74-.../1794200613492-hlqfkj.svg (Buckley), 1794200616101-x3oxbe.png (St Bernard's),
+#   1794200617636-yhj175.svg (Allen-Stevenson), 1794200618561-hyp15o.webp (Browning), 1794200619124-frkmzz.png (Dalton),
+#   1794200620090-8m43ip.xlsx (Bill's Excel: addresses, recipients, messages col D)
+#   claude/brand/pp_brand.py (project) -> scripts/pp_brand.py
+# Fonts: Montserrat + EB Garamond variable TTFs (google/fonts ofl) instanced with fontTools to
+#   MontserratPPMedium(500), MontserratPPSemiBold(600), EBGaramondPP(400), EBGaramondPPItalic(400) in ~/.fonts
+# pip: cairosvg uharfbuzz fonttools opencv-python openpyxl shapely ; tesseract for the Pressman check.
+# Order: python3 extract_geo.py (in src/) -> geo/lakes_from_v1.json ; python3 build_engine.py -> out/
+# No geocoder / no third-party calls: house numbers are placed on the grid measured from the approved renders.
+
+#### FILE: extract_geo.py
+# Extract park geometry + lake outlines (grid space, metres) from the approved v1 school renders.
+import numpy as np, glob, json, cv2
+from PIL import Image
+PXM=0.2696   # px per metre in the 4.0833 px/pt renders
+W_PARK=805.0
+STEP=2.0     # metres per canvas px
+CU=int(1100/STEP); CV=int(4300/STEP)
+lake_acc=np.zeros((CV,CU)); obs_acc=np.zeros((CV,CU))
+info={}
+for n in ['trinity','dalton','allen-stevenson','buckley','browning','stbernards']:
+    f=glob.glob(f'*right_panel_{n}_v01.jpg')[0]
+    crop=Image.open(f).convert('RGB').crop((216,300,994,1310))
+    rot=np.array(crop.rotate(12,resample=Image.BICUBIC,expand=True,fillcolor=(255,0,255))).astype(int)
+    valid=~((rot[:,:,0]>250)&(rot[:,:,1]<10)&(rot[:,:,2]>250))
+    valid=cv2.erode(valid.astype(np.uint8),np.ones((15,15)))>0
+    s=rot.sum(2)
+    park=(s<330)&(rot[:,:,1]>rot[:,:,0])
+    lake=(np.abs(rot[:,:,0]-196)<14)&(np.abs(rot[:,:,1]-212)<12)&(np.abs(rot[:,:,2]-199)<14)
+    vs=valid.sum(0); cp=np.where(vs>200,(park&valid).sum(0)/np.maximum(vs,1),0)
+    xs=np.where(cp>0.4)[0]; xl,xr=xs.min(),xs.max()+1
+    ws=[(xl+12,xl+50),((xl+xr)//2-20,(xl+xr)//2+20),(xr-50,xr-12)]
+    band=np.max([park[:,a:b].mean(1)*(valid[:,a:b].mean(1)>0.95) for a,b in ws],0); vb=np.max([valid[:,a:b].mean(1)>0.95 for a,b in ws],0)
+    rows=np.where((band>0.3)&vb)[0]
+    print(n,'xl,xr',xl,xr,'rows',rows.min() if len(rows) else None, rows.max() if len(rows) else None, 'H',rot.shape[0])
+    # bottom / top edges: rows where park stops while still valid
+    bottom=None; top=None
+    if rows.max()<rot.shape[0]-1 and vb[min(rows.max()+6,rot.shape[0]-1)]: bottom=rows.max()+1
+    if rows.min()>0 and vb[max(rows.min()-6,0)]: top=rows.min()
+    pitch=80.6*PXM
+    if bottom is not None: v0=bottom
+    else: v0=top+51*pitch
+    info[n]=dict(xl=int(xl),xr=int(xr),bottom=None if bottom is None else int(bottom),top=None if top is None else int(top),width_m=(xr-xl)/PXM)
+    # map pixels to grid canvas
+    H,Wd=rot.shape[:2]
+    yy,xx=np.mgrid[0:H,0:Wd]
+    u=(xx-xl)/PXM; v=(v0-yy)/PXM
+    inside=valid&(xx>=xl)&(xx<xr)&(yy<=v0)
+    if top is not None: inside&=(yy>=top)
+    obs=inside&(park|lake|((s>190)&(s<280)))   # park, lake or stipple = not occluded
+    for m,acc in [(obs,obs_acc),(obs&lake,lake_acc)]:
+        ui=(u[m]/STEP).astype(int); vi=(v[m]/STEP).astype(int)
+        k=(ui>=0)&(ui<CU)&(vi>=0)&(vi<CV)
+        np.add.at(acc,(vi[k],ui[k]),1)
+print(json.dumps(info,indent=1))
+frac=np.where(obs_acc>0,lake_acc/np.maximum(obs_acc,1),0)
+mask=(frac>0.5).astype(np.uint8)*255
+mask=cv2.morphologyEx(mask,cv2.MORPH_CLOSE,np.ones((5,5),np.uint8))
+cov=(obs_acc>0).astype(np.uint8)*255
+cv2.imwrite('look/lake_mask.png',np.flipud(mask)); cv2.imwrite('look/obs_cov.png',np.flipud(cov))
+cs,_=cv2.findContours(np.flipud(mask).copy(),cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_NONE)
+polys=[]
+for c in cs:
+    if cv2.contourArea(c)<6: continue
+    c=cv2.approxPolyDP(c,0.8,True)[:,0,:]
+    # canvas (flipped: row 0 = top = v max)
+    pts=[[round(float(x*STEP),1), round(float((CV-y)*STEP),1)] for x,y in c]
+    polys.append(pts)
+json.dump({'lakes_m':polys,'park_w_m':W_PARK,'pitch_m':80.6},open('../geo/lakes_from_v1.json','w'))
+print(len(polys),'lake polygons', [len(p) for p in polys])
+
+#### FILE: logos.py
+"""PP-2026-1043 · school marks for the right-panel medallions + foil/ink split (House Spec v2).
+Masks are built at RES px/pt inside the medallion box (2*R_MED pt square, centre = medallion centre).
+foil = morphological opening of the mark with a disc of FOIL_MIN_MM (parts that hold under foil);
+ink  = the rest of the mark (finer than the floor) -> prints in ink, never dropped.
+"""
+import numpy as np, cv2, io, subprocess
+from PIL import Image
+
+RES = 20.0              # px per pt for medallion masks
+R_MED = 29.5            # medallion radius, pt (v1)
+FOIL_MIN_MM = 0.10      # House Spec v2 floor for foil lines
+FOIL_TGT_MM = 0.15      # House Spec v2 target
+MM = 72 / 25.4          # pt per mm
+SRC = '/home/claude/r376f1/src/'
+
+def _svg_alpha(path, height_px):
+    png = subprocess.run(['rsvg-convert', '-h', str(int(height_px)), path], capture_output=True, check=True).stdout
+    return np.array(Image.open(io.BytesIO(png)).convert('RGBA'))[:, :, 3].astype(np.float32) / 255
+
+def _crop_bbox(m, thr=0.5):
+    ys, xs = np.where(m > thr)
+    return m[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+
+def _place(mark, w_pt=None, h_pt=None, dy_pt=0.0):
+    """Scale a float mask to w_pt/h_pt and centre it in the medallion box."""
+    H, W = mark.shape
+    s = (w_pt * RES / W) if w_pt else (h_pt * RES / H)
+    nw, nh = max(1, int(round(W * s))), max(1, int(round(H * s)))
+    up = cv2.resize(mark, (nw, nh), interpolation=cv2.INTER_CUBIC if s > 1 else cv2.INTER_AREA)
+    N = int(round(2 * R_MED * RES))
+    box = np.zeros((N, N), np.float32)
+    x0 = (N - nw) // 2; y0 = (N - nh) // 2 + int(round(dy_pt * RES))
+    box[y0:y0 + nh, x0:x0 + nw] = np.clip(up, 0, 1)
+    return box
+
+def raw_mark(school):
+    """Returns (mask in medallion box, zone_ink mask or None, source_ppi_at_print, note)."""
+    if school == 'allen-stevenson':
+        a = _svg_alpha(SRC + '1794200617636-yhj175.svg', 2400)
+        seal = a[:, :a.shape[0] + 30]            # circular seal at the left of the lockup
+        seal = _crop_bbox(seal)
+        return _place(seal, w_pt=54), None, 'vector', 'seal from the school\'s SVG'
+    if school == 'dalton':
+        d = np.array(Image.open(SRC + '1794200619124-frkmzz.png').convert('RGBA')).astype(np.float32)
+        blue = np.clip((d[:, :, 2] - d[:, :, 0] - 30) / 60, 0, 1) * (d[:, :, 3] / 255)
+        H = d.shape[0]; yy, xx = np.mgrid[0:H, 0:H]; r = np.hypot(xx - H / 2 + .5, yy - H / 2 + .5)
+        zone = (r < 438).astype(np.float32)        # inside the inner ring = the figures
+        box = _place(blue, w_pt=54); zbox = _place(zone, w_pt=54)
+        return box, zbox > 0.5, f'{H / 54 * 72:.0f} ppi', 'seal PNG 1244 px'
+    if school == 'buckley':
+        a = _crop_bbox(_svg_alpha(SRC + '1794200613492-hlqfkj.svg', 3000))
+        return _place(a, h_pt=47), None, 'vector', 'shield from the school\'s SVG'
+    if school == 'browning':
+        a = np.array(Image.open(SRC + '1794200618561-hyp15o.webp').convert('RGBA'))[:, :, 3].astype(np.float32) / 255
+        lamp = _crop_bbox(a[0:170, 250:500])   # lamp + GRYTTE banner, without the wordmark line
+        return _place(lamp, w_pt=42, dy_pt=-1), None, f'{lamp.shape[1] / 42 * 72:.0f} ppi', 'lamp PNG (small source)'
+    if school == 'stbernards':
+        a = np.array(Image.open(SRC + '1794200616101-x3oxbe.png').convert('RGBA'))[:, :, 3].astype(np.float32) / 255
+        shield = _crop_bbox(a[:, 0:70])
+        return _place(shield, h_pt=44), None, f'{shield.shape[0] / 44 * 72:.0f} ppi', 'shield PNG 68x80 px (needs vector redraw before plates)'
+    raise KeyError(school)
+
+def disc(d_px):
+    d = max(1, int(round(d_px)))
+    return cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (d, d))
+
+def split(school):
+    m, zone_ink, ppi, note = raw_mark(school)
+    b = (m > 0.5).astype(np.uint8)
+    floor_px = FOIL_MIN_MM * MM * RES
+    tgt_px = FOIL_TGT_MM * MM * RES
+    holdable = cv2.morphologyEx(b, cv2.MORPH_OPEN, disc(floor_px))
+    # keep the opening's shape faithful: grow back into the original mark by 1 px
+    holdable = cv2.dilate(holdable, np.ones((3, 3), np.uint8)) & b
+    if zone_ink is not None:
+        holdable = holdable & (~zone_ink).astype(np.uint8)
+    foil = holdable
+    ink = (b & (1 - foil)).astype(np.uint8)
+    # drop ink specks smaller than ~ (0.05 mm)^2 that are only edge antialias residue
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(ink, 8)
+    keep = np.zeros(n, bool); keep[1:] = stats[1:, cv2.CC_STAT_AREA] > (0.08 * MM * RES) ** 2
+    ink = keep[lab].astype(np.uint8)
+    # parts that hold the floor but not the target -> PAY-ATTENTION
+    tgt = cv2.morphologyEx(b, cv2.MORPH_OPEN, disc(tgt_px))
+    tgt = cv2.dilate(tgt, np.ones((3, 3), np.uint8)) & b
+    attention = (foil & (1 - tgt)).astype(np.uint8)
+    stats_ = dict(mark_px=int(b.sum()), foil_pct=round(100 * foil.sum() / max(1, b.sum()), 1),
+                  ink_pct=round(100 * ink.sum() / max(1, b.sum()), 1),
+                  attention_pct=round(100 * attention.sum() / max(1, b.sum()), 1), source=ppi, note=note)
+    return foil, ink, attention, m, stats_
+
+#### FILE: build_engine.py
+#!/usr/bin/env python3
+"""
+PP-2026-1043 · Bill @ Young family · dual-slide holiday mailer · RIGHT-PANEL MAP ENGINE (v2, run 376 F1)
+
+Rebuilt 16 Nov 2026 to match the approved look (Collegiate v3 = master; school versions v1 = same engine):
+  - map turned 12 deg clockwise, scale 0.06603 pt/m, sleeve greens, stippled park, lake outlines,
+    straight avenues, Broadway diagonal, rivers as straight strips (Hudson; East River + Roosevelt Island)
+  - geometry MEASURED from the approved v1 renders (scripts/extract_geo.py -> geo/lakes_from_v1.json):
+    park 805 m wide, 59th-110th, block pitch 80.5 m; avenue offsets from the park's west edge (CPW = 0);
+    lake outlines = union of the six v1 renders registered on the park rectangle.
+  - frame transform = the v1 Allen-Stevenson frame (Bill: "how the other east-side schools should be positioned");
+    east-side schools keep that east-west position and are centred north-south on home + school.
+  - v2 changes (Bill 14 Nov, msg 2307c864): school dot big / home dot small on every map; EAST RIVER label;
+    CENTRAL PARK label kept fully inside the border; St. Bernard's gets CENTRAL PARK; per-logo foil map.
+No customer data leaves this machine (no geocoders): house numbers are placed on the measured grid.
+
+Usage: python3 build_engine.py  -> out/*.svg, out/*.png, sheets
+Needs: cairosvg, uharfbuzz, fontTools, opencv, Pillow; fonts Montserrat (500/600) + EB Garamond (400, italic) static
+instances in ~/.fonts (MontserratPPMedium.ttf, MontserratPPSemiBold.ttf, EBGaramondPP.ttf, EBGaramondPPItalic.ttf);
+school marks in SRC (see logos.py); geo json from extract_geo.py.
+"""
+import math, json, random, io, os, sys
+import numpy as np, cv2
+import cairosvg, uharfbuzz as hb
+from fontTools.ttLib import TTFont
+from fontTools.pens.svgPathPen import SVGPathPen
+from fontTools.pens.transformPen import TransformPen
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+
+sys.path.insert(0, os.path.dirname(__file__))
+import logos, pp_brand
+
+ROOT = '/home/claude/r376f1/'
+OUT = ROOT + 'out/'
+FONTDIR = os.path.expanduser('~/.fonts/')
+os.makedirs(OUT, exist_ok=True)
+
+# ---------------------------------------------------------------- palette (sampled from the approved renders)
+PANEL = '#F6F2E7'; MAPBG = '#F0EEE1'; PARK = '#2C4E3E'; STIPPLE = '#3B5D4B'
+LAKE = '#C4D4C7'; RIVER = '#B7C7BA'; AVE = '#C5C7B9'; STREET = '#D3D3C3'
+FRAME = '#2C4E3E'; GOLD = '#C8A862'; GOLD_HI = '#E3CD91'; GOLD_INK = '#B39A63'
+INK = '#2A2826'; LABEL_RIVER = '#6E8A7B'; PARK_LABEL = '#E9E4D5'; DALTON_BLUE = '#2F5DAA'
+
+# ---------------------------------------------------------------- geometry (metres; u east from CPW, v north from 59th)
+PITCH = 80.5
+PARK_W = 805.0
+PARK_N = 51 * PITCH                      # 110th St
+AVES_E = {'5th': 805, 'Madison': 933, 'Park': 1075, 'Lexington': 1215, '3rd': 1357, '2nd': 1508, '1st': 1656, 'York': 1810}
+AVES_W = {'CPW': 0, 'Columbus': -263, 'Amsterdam': -534, 'West End': -803, 'Riverside': -1107}
+BROADWAY = [(0, 0), (-512, 1046), (-642, 1602), (-642, 3870), (-700, 4300)]
+HUDSON_E = -1291
+EAST_RIVER_W, ISLAND_W, ISLAND_E = 1932, 2046, 2190
+ISLAND_N = 27 * PITCH + 40               # Roosevelt Island's north tip, about 86th St
+GEO = json.load(open(ROOT + 'geo/lakes_from_v1.json'))
+
+def street_v(n):
+    return (n - 59) * PITCH
+
+# house numbers east of Fifth: 1-49 5th-Madison, 50-99 Madison-Park, 100-139 Park-Lex, 140-199 Lex-3rd
+EAST_BLOCKS = [(1, 50, '5th', 'Madison'), (50, 100, 'Madison', 'Park'), (100, 140, 'Park', 'Lexington'), (140, 200, 'Lexington', '3rd')]
+def east_address(num, street):
+    for a, b, w, e in EAST_BLOCKS:
+        if a <= num < b:
+            f = min(0.85, max(0.15, (num - a) / (b - a)))
+            return (AVES_E[w] + f * (AVES_E[e] - AVES_E[w]), street_v(street))
+    raise ValueError(num)
+
+# ---------------------------------------------------------------- frame + transform (v1 Allen-Stevenson frame)
+PT_W, PT_H = 432.0, 284.3                # right panel, pt (6 x 3.95 in)
+FR = (17.6, 17.6, 209.9, 266.7)          # map frame x0,y0,x1,y1 (pt)
+FR_R = 7.0
+K = 0.2696 / 4.0833                      # pt per metre
+TH = math.radians(12)
+EU = (math.cos(TH), math.sin(TH)); EV = (math.sin(TH), -math.cos(TH))
+def _as_origin():
+    # (u,v)=(0,0) in the v1 AS render: upright px (338, 1017.5) -> original px -> panel pt
+    c, s = math.cos(TH), math.sin(TH)
+    qx, qy = 338 - 486, 1017.5 - 575
+    x = 216 + 389 + c * qx - s * qy; y = 300 + 505 + s * qx + c * qy
+    return ((x - 140) / 4.0833, (y - 224) / 4.0833)
+O_AS = _as_origin()
+
+class Frame:
+    def __init__(self, dv=0.0, du=0.0):
+        self.du, self.dv = du, dv
+    def pt(self, u, v):
+        u -= self.du; v -= self.dv
+        return (O_AS[0] + K * (u * EU[0] + v * EV[0]), O_AS[1] + K * (u * EU[1] + v * EV[1]))
+    def uv(self, x, y):
+        dx, dy = x - O_AS[0], y - O_AS[1]
+        u = (dx * EU[0] + dy * EU[1]) / K; v = (dx * EV[0] + dy * EV[1]) / K
+        return u + self.du, v + self.dv
+
+# ---------------------------------------------------------------- text -> outlined SVG paths (HarfBuzz shaping)
+class Face:
+    _c = {}
+    def __init__(self, fname):
+        path = FONTDIR + fname
+        blob = hb.Blob.from_file_path(path)
+        self.hbface = hb.Face(blob); self.hbfont = hb.Font(self.hbface)
+        self.tt = TTFont(path); self.upem = self.tt['head'].unitsPerEm
+        self.gs = self.tt.getGlyphSet(); self.order = self.tt.getGlyphOrder()
+        self.cap = self.tt['OS/2'].sCapHeight if hasattr(self.tt['OS/2'], 'sCapHeight') else 700
+    @classmethod
+    def get(cls, fname):
+        if fname not in cls._c: cls._c[fname] = Face(fname)
+        return cls._c[fname]
+    def shape(self, text, size, track_em=0.0):
+        buf = hb.Buffer(); buf.add_str(text); buf.guess_segment_properties()
+        feats = {'kern': True, 'liga': True}
+        hb.shape(self.hbfont, buf, feats)
+        sc = size / self.upem; x = 0; glyphs = []
+        for info, pos in zip(buf.glyph_infos, buf.glyph_positions):
+            glyphs.append((self.order[info.codepoint], x + pos.x_offset * sc, pos.y_offset * sc))
+            x += pos.x_advance * sc + track_em * size
+        return glyphs, x - (track_em * size if glyphs else 0)
+    def width(self, text, size, track_em=0.0):
+        return self.shape(text, size, track_em)[1]
+    def path(self, text, size, x, y, track_em=0.0, anchor='start'):
+        glyphs, w = self.shape(text, size, track_em)
+        if anchor == 'middle': x -= w / 2
+        elif anchor == 'end': x -= w
+        sc = size / self.upem; out = []
+        for g, gx, gy in glyphs:
+            pen = SVGPathPen(self.gs)
+            tp = TransformPen(pen, (sc, 0, 0, -sc, x + gx, y - gy))
+            self.gs[g].draw(tp)
+            d = pen.getCommands()
+            if d: out.append(d)
+        return ' '.join(out), w
+
+MONT_SB = 'MontserratPPSemiBold.ttf'; MONT_MD = 'MontserratPPMedium.ttf'
+GAR = 'EBGaramondPP.ttf'; GAR_I = 'EBGaramondPPItalic.ttf'
+
+def wrap(face, text, size, width):
+    words = text.split(' '); lines = []; cur = ''
+    for w_ in words:
+        t = (cur + ' ' + w_).strip()
+        if face.width(t, size) <= width or not cur: cur = t
+        else: lines.append(cur); cur = w_
+    if cur: lines.append(cur)
+    return lines
+
+# ---------------------------------------------------------------- schools (Bill's Excel, msg ff3cbad8; routes as told to Bill in v1 msg 4440dd13)
+EXCEL = {
+ 'dalton': ("The Dalton School", 53, 91, 'Park', 'José', "Wishing you and the team at Dalton a joyful holiday season from our family to yours! We’ve loved learning how the school fosters a student’s independence and curiosity, and celebrating what makes each student individually unique. We hope to contribute to Dalton’s enduring legacy (over 100 years!) and become part of the family next fall."),
+ 'allen-stevenson': ("The Allen-Stevenson School", 132, 78, 'Lexington', 'Duncan', "Wishing you and the team at Allen-Stevenson a joyful holiday season from our family to yours! Thank you for opening your doors to us and giving us a glimpse of how the school shapes and nurtures boys at every stage of their life. We hope to contribute to Allen-Stevenson’s enduring legacy (approaching 150 years!) and become part of the family next fall."),
+ 'buckley': ("The Buckley School", 113, 73, 'Lexington', 'Greg', "Wishing you and the team at Buckley a joyful holiday season from our family to yours! Thank you for giving us a glimpse of how the school shapes and nurtures boys at every stage of their life, and we have genuinely enjoyed our conversations at the school. Theo loved his school visit, and sometimes you just know when it feels like a fit. We hope to contribute to Buckley’s enduring legacy (over 100 years!) and become part of the family next fall."),
+ 'browning': ("The Browning School", 52, 62, 'Park', 'John', "Wishing you and the team at Browning a joyful holiday season from our family to yours! Thank you for giving us a glimpse of how the school shapes and nurtures boys at every stage of their life, and we have genuinely enjoyed our conversations at the school. Theo loved his school visit – thank you for making him feel at home. We hope to contribute to Browning’s enduring legacy (over 125 years!) and become part of the family next fall."),
+ 'stbernards': ("St. Bernard’s School", 4, 98, 'Madison', 'Joy', "Wishing you and the team at St. Bernard’s a joyful holiday season from our family to yours! Thank you for giving us a glimpse of how the school shapes and nurtures boys at every stage of their life, and St. Bernard’s remains the only school where Theo continues to rave about his visit. Thank you for making him feel at home – sometimes you just know when it’s a fit. We hope to contribute to St. Bernard’s enduring legacy (nearly 125 years!) and become part of the family next fall."),
+}
+SIGN = ["Theo (4), Julian (1),", "Bill Young and Clarinda Lim"]
+HOME = (151, 85)
+
+def ordinal(n):
+    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1:'st',2:'nd',3:'rd'}.get(n % 10, 'th')}"
+
+# ---------------------------------------------------------------- route (orthogonal, rounded corners)
+def route_uv(school_uv, ave, home_uv):
+    a = AVES_E[ave]
+    return [home_uv, (a, home_uv[1]), (a, school_uv[1]), school_uv]
+
+def rounded_path(pts, r):
+    d = f"M{pts[0][0]:.3f} {pts[0][1]:.3f}"
+    for i in range(1, len(pts) - 1):
+        p0, p1, p2 = np.array(pts[i - 1]), np.array(pts[i]), np.array(pts[i + 1])
+        a = p0 - p1; b = p2 - p1; la, lb = np.linalg.norm(a), np.linalg.norm(b)
+        if la < 1e-6 or lb < 1e-6: continue
+        rr = min(r, la / 2, lb / 2)
+        q1 = p1 + a / la * rr; q2 = p1 + b / lb * rr
+        d += f" L{q1[0]:.3f} {q1[1]:.3f} Q{p1[0]:.3f} {p1[1]:.3f} {q2[0]:.3f} {q2[1]:.3f}"
+    d += f" L{pts[-1][0]:.3f} {pts[-1][1]:.3f}"
+    return d
+
+# ---------------------------------------------------------------- label boxes
+TITLE_PT, TITLE_TR = 7.2, 0.20
+ADDR_PT = 8.4
+PADX, PADY = 5.6, 4.6
+def label_spec(title, addr, maxw=104):
+    f, g = Face.get(MONT_SB), Face.get(GAR_I)
+    t = title.upper()
+    lines = [t]
+    if f.width(t, TITLE_PT, TITLE_TR) > maxw:
+        parts = t.split(' '); best = None
+        for k in range(1, len(parts)):
+            l1, l2 = ' '.join(parts[:k]), ' '.join(parts[k:])
+            m = max(f.width(l1, TITLE_PT, TITLE_TR), f.width(l2, TITLE_PT, TITLE_TR))
+            if best is None or m < best[0]: best = (m, [l1, l2])
+        lines = best[1]
+    tw = max(f.width(l, TITLE_PT, TITLE_TR) for l in lines)
+    aw = g.width(addr, ADDR_PT)
+    w = max(tw, aw) + 2 * PADX
+    h = PADY + len(lines) * 8.6 + 9.8 + PADY - 1.2
+    return dict(lines=lines, addr=addr, w=w, h=h)
+
+def label_svg(spec, x, y):
+    f, g = Face.get(MONT_SB), Face.get(GAR_I)
+    out = [f'<rect x="{x:.2f}" y="{y:.2f}" width="{spec["w"]:.2f}" height="{spec["h"]:.2f}" rx="1.6" fill="{PANEL}" stroke="{FRAME}" stroke-width="0.35" stroke-opacity="0.55"/>']
+    yy = y + PADY + 6.0
+    for l in spec['lines']:
+        d, _ = f.path(l, TITLE_PT, x + PADX, yy, TITLE_TR); out.append(f'<path d="{d}" fill="{GOLD}"/>'); yy += 8.6
+    d, _ = g.path(spec['addr'], ADDR_PT, x + PADX, yy + 1.4); out.append(f'<path d="{d}" fill="{INK}"/>')
+    return '\n'.join(out)
+
+# ---------------------------------------------------------------- geometry helpers for layout scoring
+def rect_overlap(a, b):
+    return max(0, min(a[2], b[2]) - max(a[0], b[0])) * max(0, min(a[3], b[3]) - max(a[1], b[1]))
+def circ_rect_overlap(c, r, b):
+    # >0 when the circle intersects the rectangle (returns penetration depth in pt)
+    nx = min(max(c[0], b[0]), b[2]); ny = min(max(c[1], b[1]), b[3])
+    return max(0.0, r - math.hypot(c[0] - nx, c[1] - ny))
+def inside_frame(b, m=3.0):
+    return b[0] >= FR[0] + m and b[1] >= FR[1] + m and b[2] <= FR[2] - m and b[3] <= FR[3] - m
+def seg_pts(pts, step=1.0):
+    out = []
+    for p, q in zip(pts[:-1], pts[1:]):
+        n = max(1, int(math.dist(p, q) / step))
+        out += [(p[0] + (q[0] - p[0]) * t / n, p[1] + (q[1] - p[1]) * t / n) for t in range(n + 1)]
+    return out
+
+def layout(frame, home_pt, school_pt, route_pts, home_spec, school_spec):
+    """Place medallion, school label, home label. Returns dict of positions (pt)."""
+    rpts = seg_pts(route_pts)
+    R = logos.R_MED
+    best = None
+    away = np.array(school_pt) - np.array(home_pt); away = away / (np.linalg.norm(away) + 1e-9)
+    for ang in range(0, 360, 15):
+        a = math.radians(ang); dvec = np.array([math.cos(a), math.sin(a)])
+        mc = (school_pt[0] + dvec[0] * (R + 5.2), school_pt[1] + dvec[1] * (R + 5.2))
+        mb = (mc[0] - R, mc[1] - R, mc[0] + R, mc[1] + R)
+        if not inside_frame(mb, 2.5): continue
+        pen_route = sum(1 for p in rpts if math.dist(p, mc) < R + 1.5)
+        if math.dist(mc, home_pt) < R + 6: continue
+        # school label: try below / above / left / right of the medallion
+        for sl in ['below', 'above', 'left', 'right', 'below-l', 'above-l']:
+            w, h = school_spec['w'], school_spec['h']
+            if sl == 'below': sx, sy = mc[0] - w / 2, mc[1] + R + 3
+            elif sl == 'above': sx, sy = mc[0] - w / 2, mc[1] - R - 3 - h
+            elif sl == 'left': sx, sy = mc[0] - R - 3 - w, mc[1] - h / 2
+            elif sl == 'right': sx, sy = mc[0] + R + 3, mc[1] - h / 2
+            elif sl == 'below-l': sx, sy = mc[0] - R - 3 - w + 18, mc[1] + R - 8
+            else: sx, sy = mc[0] - R - 3 - w + 18, mc[1] - R + 8 - h
+            sb = (sx, sy, sx + w, sy + h)
+            if not inside_frame(sb, 4): continue
+            if circ_rect_overlap(mc, R, sb) > 1: continue
+            for hl in ['left', 'right', 'above', 'below', 'above-l', 'below-l']:
+                w2, h2 = home_spec['w'], home_spec['h']
+                hx, hy = home_pt
+                if hl == 'left': bx, by = hx - 6 - w2, hy - h2 / 2
+                elif hl == 'right': bx, by = hx + 6, hy - h2 / 2
+                elif hl == 'above': bx, by = hx - w2 / 2, hy - 7 - h2
+                elif hl == 'below': bx, by = hx - w2 / 2, hy + 7
+                elif hl == 'above-l': bx, by = hx - w2 + 8, hy - 7 - h2
+                else: bx, by = hx - w2 + 8, hy + 7
+                hb_ = (bx, by, bx + w2, by + h2)
+                if not inside_frame(hb_, 4): continue
+                ov = rect_overlap(hb_, sb) + circ_rect_overlap(mc, R, hb_)
+                if ov > 0.5: continue
+                pr = sum(1 for p in rpts if hb_[0] - 1 < p[0] < hb_[2] + 1 and hb_[1] - 1 < p[1] < hb_[3] + 1)
+                pr += sum(1 for p in rpts if sb[0] - 1 < p[0] < sb[2] + 1 and sb[1] - 1 < p[1] < sb[3] + 1)
+                # dots must stay visible
+                dot_hit = 0
+                for dp in (home_pt, school_pt):
+                    for bb in (hb_, sb):
+                        if bb[0] - 3 < dp[0] < bb[2] + 3 and bb[1] - 3 < dp[1] < bb[3] + 3: dot_hit += 1
+                if dot_hit: continue
+                score = pen_route * 4 + pr * 3 - 6 * float(dvec @ away)
+                # keep things compact around the pair
+                cx = (min(hb_[0], sb[0], mb[0]) + max(hb_[2], sb[2], mb[2])) / 2
+                score += 0.05 * abs(cx - (FR[0] + FR[2]) / 2)
+                if best is None or score < best[0]:
+                    best = (score, dict(med=mc, school_label=(sx, sy), home_label=(bx, by), why=(ang, sl, hl)))
+    if best is None: raise RuntimeError('no layout')
+    return best[1]
+
+# ---------------------------------------------------------------- map svg
+def lake_polys():
+    return GEO['lakes_m']
+
+def chaikin(pts, n=2):
+    P = np.array(pts, float)
+    for _ in range(n):
+        Q = []
+        for i in range(len(P)):
+            p, q = P[i], P[(i + 1) % len(P)]
+            Q += [0.75 * p + 0.25 * q, 0.25 * p + 0.75 * q]
+        P = np.array(Q)
+    return P
+
+def stipple(frame, seed=1043):
+    rnd = random.Random(seed); dots = []
+    # deterministic over the whole park in (u,v) so every frame shows the same dots in the same place
+    area = PARK_W * PARK_N; n = int(area / 1800)
+    for _ in range(n):
+        u = rnd.uniform(0, PARK_W); v = rnd.uniform(0, PARK_N)
+        r = rnd.choice([0.28, 0.35, 0.42, 0.5, 0.6, 0.75, 0.9])
+        dots.append((u, v, r))
+    return dots
+
+def map_svg(frame, extra_streets=None):
+    x0, y0, x1, y1 = FR
+    P = frame.pt
+    g = []
+    g.append(f'<rect x="{x0}" y="{y0}" width="{x1-x0}" height="{y1-y0}" fill="{MAPBG}"/>')
+    # visible uv extent (generous)
+    corners = [frame.uv(x, y) for x, y in [(x0, y0), (x1, y0), (x0, y1), (x1, y1)]]
+    umin = min(c[0] for c in corners) - 200; umax = max(c[0] for c in corners) + 200
+    vmin = min(c[1] for c in corners) - 200; vmax = max(c[1] for c in corners) + 200
+    def line(u0, v0, u1, v1, col, w):
+        a, b = P(u0, v0), P(u1, v1)
+        return f'<line x1="{a[0]:.3f}" y1="{a[1]:.3f}" x2="{b[0]:.3f}" y2="{b[1]:.3f}" stroke="{col}" stroke-width="{w}" stroke-linecap="butt"/>'
+    def poly(pts_uv, fill, extra=''):
+        pts = ' '.join(f'{P(u, v)[0]:.3f},{P(u, v)[1]:.3f}' for u, v in pts_uv)
+        return f'<polygon points="{pts}" fill="{fill}" {extra}/>'
+    # streets (every block), avenues
+    n0 = int(math.floor(vmin / PITCH)) + 59; n1 = int(math.ceil(vmax / PITCH)) + 59
+    extra = set(extra_streets or [])
+    for n in range(n0, n1 + 1):
+        if n % 2 and n not in (59, 79) and n not in extra: continue
+        v = street_v(n)
+        g.append(line(max(umin, HUDSON_E), v, min(umax, EAST_RIVER_W), v, STREET, 0.45))
+    for name, u in list(AVES_E.items()) + list(AVES_W.items()):
+        if umin <= u <= umax:
+            vstart = -3000
+            if name == 'Riverside': vstart = 13 * PITCH
+            g.append(line(u, max(vmin, vstart), u, vmax, AVE, 0.5))
+    bw = ' '.join(f'{P(u, v)[0]:.3f},{P(u, v)[1]:.3f}' for u, v in BROADWAY)
+    sw = ' '.join(f'{P(u, v)[0]:.3f},{P(u, v)[1]:.3f}' for u, v in [(0, 0), (90, -300), (150, -900)])
+    g.append(f'<polyline points="{bw}" fill="none" stroke="{AVE}" stroke-width="0.5"/>')
+    g.append(f'<polyline points="{sw}" fill="none" stroke="{AVE}" stroke-width="0.5"/>')
+    # rivers
+    g.append(poly([(HUDSON_E, vmin), (HUDSON_E, vmax), (HUDSON_E - 3000, vmax), (HUDSON_E - 3000, vmin)], RIVER))
+    g.append(poly([(EAST_RIVER_W, vmin), (EAST_RIVER_W, vmax), (EAST_RIVER_W + 3000, vmax), (EAST_RIVER_W + 3000, vmin)], RIVER))
+    isl = [(ISLAND_W, -3000), (ISLAND_W, ISLAND_N - 90), (ISLAND_W + 40, ISLAND_N - 20), (ISLAND_W + 75, ISLAND_N), (ISLAND_E - 40, ISLAND_N - 25), (ISLAND_E, ISLAND_N - 110), (ISLAND_E, -3000)]
+    g.append(poly(isl, MAPBG))
+    # park + stipple + lakes
+    park = [(0, 0), (PARK_W, 0), (PARK_W, PARK_N), (0, PARK_N)]
+    g.append(poly(park, PARK))
+    dots = []
+    for u, v, r in stipple(frame):
+        if vmin - 50 < v < vmax + 50 and umin < u < umax:
+            p = P(u, v); dots.append(f'<circle cx="{p[0]:.2f}" cy="{p[1]:.2f}" r="{r}"/>')
+    g.append(f'<g fill="{STIPPLE}">' + ''.join(dots) + '</g>')
+    for lp in lake_polys():
+        sm = chaikin(lp, 2)
+        g.append(poly([tuple(p) for p in sm], LAKE))
+    return g
+
+def build_panel(key, sample_name=None):
+    title, num, st, ave, first, msg = EXCEL[key]
+    home_uv = east_address(*HOME); school_uv = east_address(num, st)
+    # frame: AS frame; east-side schools centred north-south on the pair (Bill 14 Nov)
+    v_mid_as = (home_uv[1] + east_address(132, 78)[1]) / 2
+    dv = 0.0 if key == 'allen-stevenson' else (home_uv[1] + school_uv[1]) / 2 - v_mid_as
+    fr = Frame(dv=dv)
+    P = fr.pt
+    hp, sp = P(*home_uv), P(*school_uv)
+    r_uv = route_uv(school_uv, ave, home_uv)
+    r_pt = [P(*q) for q in r_uv]
+    home_spec = label_spec('Our Home', '151 East 85th Street')
+    school_spec = label_spec(title, f'{num} East {ordinal(st)} Street')
+    lay = layout(fr, hp, sp, r_pt, home_spec, school_spec)
+    # ---- svg
+    s = [f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{PT_W}pt" height="{PT_H}pt" viewBox="0 0 {PT_W} {PT_H}">']
+    s.append(f'<rect width="{PT_W}" height="{PT_H}" fill="{PANEL}"/>')
+    s.append(f'<defs><clipPath id="fr"><rect x="{FR[0]}" y="{FR[1]}" width="{FR[2]-FR[0]}" height="{FR[3]-FR[1]}" rx="{FR_R}"/></clipPath>'
+             f'<linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{GOLD_HI}"/><stop offset="0.55" stop-color="{GOLD}"/><stop offset="1" stop-color="#B8954E"/></linearGradient></defs>')
+    s.append('<g clip-path="url(#fr)">')
+    s += map_svg(fr, extra_streets=[HOME[1], st])
+    occupied = []
+    # CENTRAL PARK label: inside the park, fully inside the frame, clear of lakes/labels/medallion/route
+    cp_face = Face.get(MONT_MD); cpw = max(cp_face.width('CENTRAL', 6.0, 0.28), cp_face.width('PARK', 6.0, 0.28))
+    med = lay['med']; R = logos.R_MED
+    sb = (lay['school_label'][0], lay['school_label'][1], lay['school_label'][0] + school_spec['w'], lay['school_label'][1] + school_spec['h'])
+    hb_ = (lay['home_label'][0], lay['home_label'][1], lay['home_label'][0] + home_spec['w'], lay['home_label'][1] + home_spec['h'])
+    lake_masks = []
+    best = None
+    for vv in np.arange(200, PARK_N - 200, 20):
+        for uu in (PARK_W * 0.5, PARK_W * 0.45, PARK_W * 0.55, PARK_W * 0.4, PARK_W * 0.6):
+            c = P(uu, vv); bb = (c[0] - cpw / 2 - 0.6, c[1] - 7.6, c[0] + cpw / 2 + 0.6, c[1] + 8.4)
+            if not inside_frame(bb, 9): continue
+            # all four corners inside the park
+            if not all(0 + 18 < fr.uv(x, y)[0] < PARK_W - 18 and 30 < fr.uv(x, y)[1] < PARK_N - 30 for x, y in [(bb[0], bb[1]), (bb[2], bb[1]), (bb[0], bb[3]), (bb[2], bb[3])]): continue
+            if rect_overlap(bb, sb) or rect_overlap(bb, hb_) or circ_rect_overlap(med, R + 0.6, bb): continue
+            # lakes
+            hit = False
+            for lp in lake_polys():
+                for x, y in [(bb[0] + (bb[2]-bb[0]) * i / 6, bb[1] + (bb[3]-bb[1]) * j / 3) for i in range(7) for j in range(4)]:
+                    u_, v_ = fr.uv(x, y)
+                    if cv2.pointPolygonTest(np.array(lp, np.float32), (float(u_), float(v_)), True) > -20: hit = True; break
+                if hit: break
+            if hit: continue
+            pref = 7.5 * PITCH   # ~66th St, where the approved maps carry it
+            score = abs(vv - pref) / PITCH + abs(uu - PARK_W / 2) / 200
+            if best is None or score < best[0]: best = (score, c)
+    cp_at = best[1] if best else None
+    # EAST RIVER label: along the west channel, reading bottom to top
+    er = None
+    for vv in np.arange(-1500, 6000, 40):
+        uc = (EAST_RIVER_W + ISLAND_W) / 2
+        c = P(uc, vv)
+        L = Face.get(MONT_MD).width('EAST RIVER', 5.6, 0.3)
+        a0 = P(uc, vv - L / 2 / K); a1 = P(uc, vv + L / 2 / K)
+        bb = (min(a0[0], a1[0]) - 2.2, min(a0[1], a1[1]), max(a0[0], a1[0]) + 2.2, max(a0[1], a1[1]))
+        if not inside_frame(bb, 1.8): continue
+        # stay clear of the rounded corners
+        if (bb[2] > FR[2] - FR_R and bb[3] > FR[3] - FR_R) or (bb[2] > FR[2] - FR_R and bb[1] < FR[1] + FR_R): continue
+        if rect_overlap(bb, sb) or rect_overlap(bb, hb_) or circ_rect_overlap(med, R + 2, bb): continue
+        score = abs(c[1] - (FR[1] + FR[3]) / 2 - 40)
+        if er is None or score < er[0]: er = (score, c)
+    s.append('</g>')
+    # frame border
+    s.append(f'<rect x="{FR[0]}" y="{FR[1]}" width="{FR[2]-FR[0]}" height="{FR[3]-FR[1]}" rx="{FR_R}" fill="none" stroke="{FRAME}" stroke-width="0.6"/>')
+    # labels on the map (outside the clip group so nothing is cut)
+    if cp_at:
+        f = Face.get(MONT_MD)
+        d1, _ = f.path('CENTRAL', 6.0, cp_at[0], cp_at[1] - 1.2, 0.28, 'middle'); d2, _ = f.path('PARK', 6.0, cp_at[0], cp_at[1] + 6.6, 0.28, 'middle')
+        s.append(f'<path d="{d1} {d2}" fill="{PARK_LABEL}"/>')
+    if er:
+        f = Face.get(MONT_MD); c = er[1]
+        d, _ = f.path('EAST RIVER', 5.6, 0, 2.0, 0.3, 'middle')
+        s.append(f'<g transform="translate({c[0]:.3f} {c[1]:.3f}) rotate({-90+12})"><path d="{d}" fill="{LABEL_RIVER}"/></g>')
+    # route + dots (gold = foil, 171M)
+    s.append(f'<path d="{rounded_path(r_pt, 3.2)}" fill="none" stroke="url(#gold)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>')
+    s.append(f'<circle cx="{hp[0]:.3f}" cy="{hp[1]:.3f}" r="2.6" fill="url(#gold)"/>')     # home = small (v2)
+    s.append(f'<circle cx="{sp[0]:.3f}" cy="{sp[1]:.3f}" r="3.4" fill="url(#gold)"/>')     # school = big (v2)
+    # medallion
+    s.append(f'<circle cx="{med[0]:.3f}" cy="{med[1]:.3f}" r="{R}" fill="{PANEL}" stroke="{FRAME}" stroke-width="0.6"/>')
+    s.append(f'<image x="{med[0]-R:.3f}" y="{med[1]-R:.3f}" width="{2*R}" height="{2*R}" xlink:href="data:image/png;base64,{medallion_png_b64(key)}"/>')
+    # labels
+    s.append(label_svg(home_spec, *lay['home_label']))
+    s.append(label_svg(school_spec, *lay['school_label']))
+    # message
+    s += message_svg(first, msg)
+    s.append('</svg>')
+    meta = dict(key=key, title=title, home_pt=hp, school_pt=sp, med=med, layout=lay['why'], dv=dv,
+                central_park=cp_at, east_river=er[1] if er else None, route_uv=r_uv,
+                school_box=sb, home_box=hb_, frame=FR, first=first)
+    return '\n'.join(s), meta
+
+_MED = {}
+def medallion_rgba(key):
+    if key in _MED: return _MED[key]
+    foil, ink, att, m, st = logos.split(key)
+    N = foil.shape[0]
+    yy, xx = np.mgrid[0:N, 0:N] / N
+    t = np.clip((xx + yy) / 2, 0, 1)[..., None]
+    hi = np.array([0xE3, 0xCD, 0x91]); mid = np.array([0xC8, 0xA8, 0x62]); lo = np.array([0xB0, 0x8E, 0x4A])
+    grad = np.where(t < 0.55, hi + (mid - hi) * (t / 0.55), mid + (lo - mid) * ((t - 0.55) / 0.45))
+    rgba = np.zeros((N, N, 4), np.float32)
+    inkcol = np.array([0x2F, 0x5D, 0xAA]) if key == 'dalton' else np.array([0xB3, 0x9A, 0x63])
+    fm = cv2.GaussianBlur(foil.astype(np.float32), (3, 3), 0); im_ = cv2.GaussianBlur(ink.astype(np.float32), (3, 3), 0)
+    a = np.clip(fm + im_, 0, 1)
+    col = (grad * fm[..., None] + inkcol * im_[..., None]) / np.maximum(a[..., None], 1e-6)
+    rgba[..., :3] = col; rgba[..., 3] = a * 255
+    img = Image.fromarray(rgba.astype(np.uint8), 'RGBA')
+    _MED[key] = (img, st, foil, ink, att)
+    return _MED[key]
+
+def medallion_png_b64(key):
+    import base64
+    img = medallion_rgba(key)[0]
+    b = io.BytesIO(); img.save(b, 'PNG'); return base64.b64encode(b.getvalue()).decode()
+
+# ---------------------------------------------------------------- message block
+MSG_X, MSG_W = 232.5, 176.0
+def message_svg(first, msg):
+    gi, gr = Face.get(GAR_I), Face.get(GAR)
+    BODY, LEAD = 9.4, 13.3
+    lines = wrap(gr, msg, BODY, MSG_W)
+    h = 12.5 + 8 + len(lines) * LEAD + 9 + 13 + 2 * LEAD
+    y = (PT_H - h) / 2 + 9.5
+    out = []
+    d, _ = gi.path(f'Dear {first},', 12.6, MSG_X, y); out.append(f'<path d="{d}" fill="{INK}"/>')
+    y += 21
+    for l in lines:
+        d, _ = gr.path(l, BODY, MSG_X, y); out.append(f'<path d="{d}" fill="{INK}"/>'); y += LEAD
+    y += 9
+    d, _ = gi.path('Warmest wishes,', 10.4, MSG_X, y); out.append(f'<path d="{d}" fill="{INK}"/>'); y += 13.2
+    for l in SIGN:
+        d, _ = gr.path(l, BODY, MSG_X, y); out.append(f'<path d="{d}" fill="{INK}"/>'); y += LEAD
+    return out
+
+# ---------------------------------------------------------------- render + sheets
+PXPT = 4.0833
+def render_svg(svg, scale=PXPT):
+    png = cairosvg.svg2png(bytestring=svg.encode(), output_width=int(round(PT_W * scale)), output_height=int(round(PT_H * scale)))
+    return Image.open(io.BytesIO(png)).convert('RGB')
+
+def font(fname, size): return ImageFont.truetype(FONTDIR + fname, size)
+
+def sheet(panel_img, title, subtitle):
+    W, H = 2044, 1684
+    S = Image.new('RGB', (W, H), (237, 236, 231))
+    pp_brand.paste_logo(S, (140, 92), 62)
+    d = ImageDraw.Draw(S)
+    d.text((1903, 98), title, font=font(MONT_SB, 44), fill=(32, 30, 30), anchor='ra')
+    d.text((1903, 168), subtitle, font=font(GAR_I, 36), fill=(110, 104, 98), anchor='ra')
+    # shadow
+    sh = Image.new('L', (W, H), 0); ImageDraw.Draw(sh).rectangle((150, 240, 140 + panel_img.width + 10, 224 + panel_img.height + 18), fill=110)
+    sh = sh.filter(ImageFilter.GaussianBlur(18))
+    S.paste((205, 202, 194), (0, 0), sh)
+    S.paste(panel_img, (140, 224))
+    pp_brand.proof_footer(S, 140, 1584, font(MONT_MD, 26), mark_h=30)
+    return S
+
+SCHOOLS = ['allen-stevenson', 'dalton', 'buckley', 'browning', 'stbernards']
+NAMES = {'allen-stevenson': 'THE ALLEN-STEVENSON SCHOOL', 'dalton': 'THE DALTON SCHOOL', 'buckley': 'THE BUCKLEY SCHOOL', 'browning': 'THE BROWNING SCHOOL', 'stbernards': 'ST. BERNARD’S SCHOOL'}
+
+def main():
+    metas = {}
+    for k in SCHOOLS:
+        svg, meta = build_panel(k)
+        open(OUT + f'PP-2026-1043_RIGHT-PANEL-{k.upper()}_master_v02.svg', 'w').write(svg)
+        img = render_svg(svg)
+        img.save(OUT + f'panel_{k}_v02.png')
+        S = sheet(img, f'{NAMES[k]}  ·  v2', f'PP-2026-1043  ·  right panel  ·  sample: Dear {meta["first"]}')
+        S.save(OUT + f'PP-2026-1043_right_panel_{k}_v02.jpg', quality=92)
+        meta.pop('route_uv', None)
+        metas[k] = {kk: (list(map(float, vv)) if isinstance(vv, (tuple, list)) and vv and all(isinstance(x, (int, float, np.floating)) for x in vv) else vv) for kk, vv in meta.items()}
+        print(k, 'layout', meta['layout'], 'dv blocks', round(meta['dv'] / PITCH, 1), 'CP', meta['central_park'] is not None, 'ER', meta['east_river'] is not None)
+    json.dump(metas, open(OUT + 'meta_v02.json', 'w'), indent=1, default=str)
+    return metas
+
+if __name__ == '__main__':
+    main()
+
+# ---------------------------------------------------------------- foil map + overview sheets (v2)
+FOIL_NOTES = {
+ 'allen-stevenson': 'All foil: ring, lettering, shield and lamp',
+ 'dalton': 'Ring and lettering in foil; the figures print in ink, in Dalton blue',
+ 'buckley': 'Sword, motto and BS in foil; the fine rays and shield lines print in ink',
+ 'browning': 'All foil: lamp and GRYTTE ribbon',
+ 'stbernards': 'All foil: shield and ribbon, redrawn sharp for print',
+}
+def foil_map_sheet():
+    W, H = 2044, 1684
+    S = Image.new('RGB', (W, H), (237, 236, 231)); d = ImageDraw.Draw(S)
+    pp_brand.paste_logo(S, (140, 92), 62)
+    d.text((1903, 98), 'SCHOOL LOGOS  ·  FOIL MAP  ·  v2', font=font(MONT_SB, 44), fill=(32, 30, 30), anchor='ra')
+    d.text((1903, 168), 'PP-2026-1043  ·  what prints in gold foil, what prints in ink', font=font(GAR_I, 36), fill=(110, 104, 98), anchor='ra')
+    d.rectangle((140, 224, 1903, 1385), fill=(246, 242, 231))
+    D = 300; gap = (1763 - 120 - 5 * D) / 4; xs = [140 + 60 + i * (D + gap) for i in range(5)]
+    for i, k in enumerate(SCHOOLS):
+        img, st, foil, ink, att = medallion_rgba(k)
+        disc = Image.new('RGBA', (D, D), (0, 0, 0, 0)); dd = ImageDraw.Draw(disc)
+        dd.ellipse((2, 2, D - 3, D - 3), fill=(246, 242, 231, 255), outline=(44, 78, 62, 255), width=3)
+        disc.alpha_composite(img.resize((D, D), Image.LANCZOS))
+        x = int(xs[i]); y = 360
+        S.paste(disc, (x, y), disc)
+        nm = NAMES[k].title().replace('Bernard’S', 'Bernard’s')
+        d.text((x + D // 2, y + D + 40), nm, font=font(MONT_SB, 24), fill=(32, 30, 30), anchor='ma')
+        # wrap note
+        words = FOIL_NOTES[k].split(' '); lines = []; cur = ''
+        f_ = font(GAR, 27)
+        for w_ in words:
+            t = (cur + ' ' + w_).strip()
+            if d.textlength(t, font=f_) < D + 20 or not cur: cur = t
+            else: lines.append(cur); cur = w_
+        lines.append(cur)
+        for j, l in enumerate(lines):
+            d.text((x + D // 2, y + D + 86 + j * 34), l, font=f_, fill=(60, 56, 52), anchor='ma')
+    # legend
+    ly = 1150
+    d.ellipse((260, ly, 300, ly + 40), fill=(200, 168, 98)); d.text((316, ly + 20), 'Gold foil (matte gold, same as the title)', font=font(GAR, 32), fill=(40, 38, 36), anchor='lm')
+    d.ellipse((960, ly, 1000, ly + 40), fill=(179, 154, 99)); d.text((1016, ly + 20), 'Ink', font=font(GAR, 32), fill=(40, 38, 36), anchor='lm')
+    d.ellipse((1120, ly, 1160, ly + 40), fill=(47, 93, 170)); d.text((1176, ly + 20), 'Ink, Dalton blue', font=font(GAR, 32), fill=(40, 38, 36), anchor='lm')
+    d.text((260, ly + 90), 'Lines finer than about 0.1 mm fill in under foil, so those parts print in ink. Everything else in each logo is foil.', font=font(GAR_I, 32), fill=(90, 84, 78))
+    pp_brand.proof_footer(S, 140, 1584, font(MONT_MD, 26), mark_h=30)
+    S.save(OUT + 'PP-2026-1043_logo_foil_map_v02.jpg', quality=92)
+
+def overview_sheet():
+    W, H = 2044, 1684
+    S = Image.new('RGB', (W, H), (237, 236, 231)); d = ImageDraw.Draw(S)
+    pp_brand.paste_logo(S, (140, 92), 62)
+    d.text((1903, 98), 'EAST-SIDE SCHOOL CARDS  ·  v2', font=font(MONT_SB, 44), fill=(32, 30, 30), anchor='ra')
+    d.text((1903, 168), 'PP-2026-1043  ·  right panels  ·  school dot now the big one', font=font(GAR_I, 36), fill=(110, 104, 98), anchor='ra')
+    tw = 560; th = int(tw * PT_H / PT_W)
+    y0 = 330; pos = [(140, y0), (742, y0), (1344, y0), (441, y0 + th + 120), (1043, y0 + th + 120)]
+    for (x, y), k in zip(pos, SCHOOLS):
+        im = Image.open(OUT + f'panel_{k}_v02.png').resize((tw, th), Image.LANCZOS)
+        sh = Image.new('L', (W, H), 0); ImageDraw.Draw(sh).rectangle((x + 6, y + 10, x + tw + 6, y + th + 12), fill=90)
+        S.paste((210, 207, 199), (0, 0), sh.filter(ImageFilter.GaussianBlur(10)))
+        S.paste(im, (x, y))
+        d.text((x, y + th + 22), NAMES[k], font=font(MONT_SB, 24), fill=(60, 56, 52))
+    pp_brand.proof_footer(S, 140, 1584, font(MONT_MD, 26), mark_h=30)
+    S.save(OUT + 'PP-2026-1043_school_versions_east_v02.jpg', quality=92)
+
+if __name__ == '__main__':
+    foil_map_sheet(); overview_sheet()

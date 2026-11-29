@@ -1,0 +1,408 @@
+# PP-2026-1081 build (run 357 fork P1). Source: TY's BHE-print-package.zip (sign via files.sign). Two scripts: build.py (plates) then proof.py (proof sheet + Production Key). logo_dark.svg = pp_brand LOGO_DARK.
+# ===== build.py =====
+#!/usr/bin/env python3
+"""PP-2026-1081 TY Walker @ Braveheart Entertainment: proof v1 + plates v01 (run 357 fork P1).
+Lane 1: built 1:1 from TY's print package (BHE-print-package.zip, 600 ppi art + foil masks, 1/8 in bleed).
+Trim 3 x 2 in, house bleed 1/16 in. Plates: per name FRONT_1-CMYK + FRONT_2-FOIL-HF-CH-157M (K100 vector);
+shared BACK_1-CMYK + BACK_2-FOIL-HF-CH-OPAQUE-WHITE (K100 vector). Lavender foil edges = finish note only.
+"""
+import os, io, json, hashlib, subprocess
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+import potrace
+from reportlab.pdfgen import canvas
+from reportlab.lib.colors import CMYKColor
+from scipy import ndimage as ndi
+
+SRC = "/home/claude/p1081/src/pkg/pk"
+OUT = "/home/claude/p1081/build/out"
+os.makedirs(OUT, exist_ok=True)
+ON = "PP-2026-1081"
+DPI = 600.0
+PX2PT = 72.0 / DPI
+SRC_BLEED_PX = 75          # his files: 1/8 in bleed at 600 ppi
+HOUSE_BLEED_PT = 4.5        # 1/16 in
+TRIM_W, TRIM_H = 216.0, 144.0
+PAGE_W, PAGE_H = TRIM_W + 2 * HOUSE_BLEED_PT, TRIM_H + 2 * HOUSE_BLEED_PT
+OFF_PT = SRC_BLEED_PX * PX2PT - HOUSE_BLEED_PT   # 4.5 pt: his bleed is 9 pt, ours 4.5
+NAMES = [("TY_WALKER", "TY", "Ty Walker"), ("DAN_V_SHEA", "DAN", "Dan V. Shea"),
+         ("JOY_D_PETERSON", "JOY", "Joy D. Peterson"), ("REBECCA_LEVY", "REBECCA", "Rebecca Levy")]
+FRONT_FOIL = "HF-CH-157M"      # Matte Lilac 157M (satin metallic lavender), pick; Austin photo step confirms
+BACK_FOIL = "HF-CH-OPAQUE-WHITE"  # CHENHUI pigment opaque white
+
+
+def load_mask(path):
+    m = np.asarray(Image.open(path).convert("L"))
+    return m < 128   # black = foil
+
+
+def trace(mask):
+    bm = potrace.Bitmap(~mask)  # potracer traces False/dark pixels; feed inverted so foil=traced
+    return bm.trace(turdsize=4, turnpolicy=potrace.POTRACE_TURNPOLICY_MINORITY, alphamax=1.0,
+                    opticurve=True, opttolerance=0.2)
+
+
+def px_to_pt(*args):
+    if len(args) == 2: (x, y), img_h = (args[0].x, args[0].y), args[1]
+    else: x, y, img_h = args
+    # image px (origin top-left, his 1/8 bleed) -> PDF pt (origin bottom-left, our 1/16 bleed page)
+    return x * PX2PT - OFF_PT, (img_h - y) * PX2PT - OFF_PT
+
+
+def path_cmds(plist, img_h, fmt="pdf"):
+    out = []
+    for curve in plist:
+        sx, sy = px_to_pt(curve.start_point, img_h)
+        seg = [("M", sx, sy)]
+        for s in curve.segments:
+            if s.is_corner:
+                c = px_to_pt(s.c, img_h); e = px_to_pt(s.end_point, img_h)
+                seg += [("L",) + c, ("L",) + e]
+            else:
+                c1 = px_to_pt(s.c1, img_h); c2 = px_to_pt(s.c2, img_h); e = px_to_pt(s.end_point, img_h)
+                seg += [("C",) + c1 + c2 + e]
+        seg.append(("Z",))
+        out.append(seg)
+    return out
+
+
+def foil_pdf(path_out, plist, img_h, title):
+    """Vector K100 foil plate, DeviceGray fill, even-odd, no fonts (pymupdf shape)."""
+    import pymupdf
+    doc = pymupdf.open(); page = doc.new_page(width=PAGE_W, height=PAGE_H)
+    sh = page.new_shape()
+    P = lambda x, y: pymupdf.Point(x, PAGE_H - y)
+    for seg in path_cmds(plist, img_h):
+        cur = None; start = None
+        for s in seg:
+            if s[0] == "M": cur = start = P(s[1], s[2])
+            elif s[0] == "L":
+                nxt = P(s[1], s[2]); sh.draw_line(cur, nxt); cur = nxt
+            elif s[0] == "C":
+                nxt = P(s[5], s[6]); sh.draw_bezier(cur, P(s[1], s[2]), P(s[3], s[4]), nxt); cur = nxt
+            else:
+                if cur is not None and (abs(cur.x - start.x) > 1e-6 or abs(cur.y - start.y) > 1e-6):
+                    sh.draw_line(cur, start)
+    sh.finish(color=None, fill=(0,), even_odd=True, closePath=False)
+    sh.commit()
+    doc.set_metadata({"title": title, "author": "Peppermint Prepress", "creator": "pp 1081 build"})
+    doc.save(path_out, garbage=3, deflate=True); doc.close()
+
+
+def svg_path_d(plist, img_h):
+    parts = []
+    for seg in path_cmds(plist, img_h):
+        for s in seg:
+            if s[0] == "M": parts.append("M%.3f %.3f" % (s[1], PAGE_H - s[2]))
+            elif s[0] == "L": parts.append("L%.3f %.3f" % (s[1], PAGE_H - s[2]))
+            elif s[0] == "C": parts.append("C%.3f %.3f %.3f %.3f %.3f %.3f" % (s[1], PAGE_H - s[2], s[3], PAGE_H - s[4], s[5], PAGE_H - s[6]))
+            else: parts.append("Z")
+    return " ".join(parts)
+
+
+KEYLINE_STATS = []
+
+def rgb_to_cmyk(img):
+    a = np.asarray(img.convert("RGB")).astype(np.float32) / 255.0
+    k = 1.0 - a.max(axis=2)
+    d = np.where(k < 0.999, 1.0 - k, 1.0)
+    c = (1.0 - a[..., 0] - k) / d; m = (1.0 - a[..., 1] - k) / d; y = (1.0 - a[..., 2] - k) / d
+    # GCR-lite: keep colour for gradients; house rich black C60 M40 Y40 K100 on deep blacks
+    s = np.clip((k - 0.85) / 0.15, 0, 1)
+    c = np.maximum(c, 0.60 * s); m = np.maximum(m, 0.40 * s); y = np.maximum(y, 0.40 * s)
+    # keyline: fine reversed type/rules/icons (white or light on black) sit on K only, CMY pulled back 3 px
+    # (~0.13 mm) around them, so a hair of misregistration can't fringe the 4 pt contact lines. Look unchanged.
+    L = a.mean(axis=2)
+    light = L > 0.40
+    st = ndi.generate_binary_structure(2, 2)
+    thick = ndi.binary_opening(light, structure=st, iterations=6)
+    thin = light & ~thick
+    halo = ndi.binary_dilation(thin, structure=st, iterations=3) & (k > 0.85)
+    KEYLINE_STATS.append(float(halo.mean()))
+    c = np.where(halo, 0, c); m = np.where(halo, 0, m); y = np.where(halo, 0, y)
+    cmyk = np.stack([c, m, y, k], axis=2)
+    tac = cmyk.sum(axis=2)
+    over = tac > 3.0
+    if over.any():
+        cmyk[over] *= (3.0 / tac[over])[:, None]
+    return Image.fromarray((np.clip(cmyk, 0, 1) * 255).round().astype(np.uint8), "CMYK"), float(cmyk.sum(axis=2).max())
+
+
+def cmyk_pdf(path_out, img_rgb, title):
+    W, H = img_rgb.size
+    crop = int(round(OFF_PT / PX2PT))  # 37/38 px
+    im = img_rgb.crop((37, 37, W - 38, H - 38))
+    cm, tac = rgb_to_cmyk(im)
+    jpg = path_out.replace(".pdf", ".jpgtmp")
+    cm.save(jpg, "JPEG", quality=95, dpi=(600, 600))
+    c = canvas.Canvas(path_out, pagesize=(PAGE_W, PAGE_H))
+    c.setTitle(title)
+    c.drawImage(jpg, 37 * PX2PT - OFF_PT, 38 * PX2PT - OFF_PT, width=im.size[0] * PX2PT, height=im.size[1] * PX2PT)
+    c.showPage(); c.save()
+    os.remove(jpg)
+    return tac
+
+
+def set_boxes(pdf):
+    import pymupdf
+    d = pymupdf.open(pdf)
+    for pg in d:
+        pg.set_trimbox(pymupdf.Rect(HOUSE_BLEED_PT, HOUSE_BLEED_PT, HOUSE_BLEED_PT + TRIM_W, HOUSE_BLEED_PT + TRIM_H))
+        pg.set_bleedbox(pg.mediabox)
+    d.saveIncr() if False else d.save(pdf + ".tmp", garbage=3, deflate=True)
+    d.close(); os.replace(pdf + ".tmp", pdf)
+
+
+def render_pdf(pdf, dpi):
+    import pymupdf
+    d = pymupdf.open(pdf); pix = d[0].get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY)
+    im = Image.frombytes("L", (pix.width, pix.height), pix.samples); d.close(); return im
+
+
+def stroke_stats(mask):
+    """mask True=foil at 600ppi. Returns (min line mm approx p2, share of foil px in strokes <0.10 mm,
+    share of gaps <0.15 mm inside foil bbox)."""
+    px_mm = 25.4 / DPI
+    dt = ndi.distance_transform_edt(mask)
+    from skimage.morphology import skeletonize
+    sk = skeletonize(mask)
+    w = 2 * dt[sk] * px_mm
+    thin_line_share = float((w < 0.10).mean()) if w.size else 0.0
+    # opening test: what's lost when we open with a disk of diameter 0.10 mm (~2.4 px -> r=1)
+    st = ndi.generate_binary_structure(2, 1)
+    opened = ndi.binary_opening(mask, structure=st, iterations=1)
+    lost_open = float((mask & ~opened).sum() / max(mask.sum(), 1))
+    # gaps: closing test at 0.15 mm (~3.5 px -> r=2)
+    closed = ndi.binary_closing(mask, structure=st, iterations=2)
+    gap_fill = float((closed & ~mask).sum() / max(mask.sum(), 1))
+    return dict(p5_line_mm=round(float(np.percentile(w, 5)), 3) if w.size else None,
+                median_line_mm=round(float(np.median(w)), 3) if w.size else None,
+                thin_lt_0p10_share=round(thin_line_share, 4), open_loss=round(lost_open, 4),
+                close_gain_0p15=round(gap_fill, 4))
+
+
+def iou(a, b):
+    return float((a & b).sum() / max((a | b).sum(), 1))
+
+
+if __name__ == "__main__":
+    report = {"names": {}, "back": {}}
+    # ---------- BACK (shared; verified identical across the 4 names) ----------
+    back_art = Image.open(f"{SRC}/TY_WALKER_back_art_bleed.png")
+    bmask = load_mask(f"{SRC}/TY_WALKER_back_foil_mask.png")
+    H = bmask.shape[0]
+    tac = cmyk_pdf(f"{OUT}/{ON}_BACK_1-CMYK_v01.pdf", back_art, f"{ON} BACK_1 CMYK v01")
+    pl = trace(bmask)
+    foil_pdf(f"{OUT}/{ON}_BACK_2-FOIL-{BACK_FOIL}-K100_v01.pdf", pl, H, f"{ON} BACK_2 white foil K100 v01")
+    report["back"] = dict(tac=round(tac * 100), stats=stroke_stats(bmask), d=svg_path_d(pl, H))
+    # ---------- FRONTS ----------
+    for key, short, name in NAMES:
+        art = Image.open(f"{SRC}/{key}_front_art_bleed.png")
+        fm = load_mask(f"{SRC}/{key}_front_foil_mask.png")
+        tac = cmyk_pdf(f"{OUT}/{ON}_FRONT_1-CMYK_{short}_v01.pdf", art, f"{ON} FRONT_1 CMYK {name} v01")
+        pl = trace(fm)
+        foil_pdf(f"{OUT}/{ON}_FRONT_2-FOIL-{FRONT_FOIL}-K100_{short}_v01.pdf", pl, fm.shape[0], f"{ON} FRONT_2 lavender foil K100 {name} v01")
+        report["names"][short] = dict(name=name, tac=round(tac * 100), stats=stroke_stats(fm), d=svg_path_d(pl, fm.shape[0]))
+    for f in sorted(os.listdir(OUT)):
+        if f.endswith(".pdf"): set_boxes(f"{OUT}/{f}")
+    json.dump(report, open(f"{OUT}/report.json", "w"))
+    print(json.dumps({k: (v if k != "names" else {n: {kk: vv for kk, vv in d.items() if kk != 'd'} for n, d in v.items()}) for k, v in report.items() if k != "back"}, indent=1))
+    print("back", {k: v for k, v in report["back"].items() if k != "d"})
+
+# ===== proof.py =====
+#!/usr/bin/env python3
+"""PP-2026-1081 proof v1 sheet + Production Key v01 (customer-facing raster; real Peppermint logo)."""
+import io, json, hashlib, os
+import numpy as np
+import cairosvg
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+
+SRC = "/home/claude/p1081/src/pkg/pk"
+OUT = "/home/claude/p1081/build/out"
+ON = "PP-2026-1081"
+F = "/usr/share/fonts/opentype/inter/"
+fb = lambda s: ImageFont.truetype(F + "Inter-Bold.otf", s)
+fr = lambda s: ImageFont.truetype(F + "Inter-Regular.otf", s)
+fm = lambda s: ImageFont.truetype(F + "Inter-Medium.otf", s)
+INK, MUTE, LINE = (32, 30, 30), (110, 104, 98), (220, 214, 206)
+LAV = (163, 122, 160)      # 157M Matte Lilac library hex
+NAMES = [("TY_WALKER", "Ty Walker", 500), ("DAN_V_SHEA", "Dan V. Shea", 250),
+         ("JOY_D_PETERSON", "Joy D. Peterson", 250), ("REBECCA_LEVY", "Rebecca Levy", 250)]
+B = 75  # his bleed px
+
+
+def logo(h):
+    svg = open("/home/claude/p1081/build/logo_dark.svg").read()
+    w = int(round(h * 1000.6 / 186.28))
+    return Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode(), output_width=w, output_height=h))).convert("RGBA")
+
+
+def foil_layer(mask, base_rgb, tint, white=False):
+    """Simulate foil: satin metallic gradient + subtle grain, clipped to mask (antialiased)."""
+    h, w = mask.shape
+    yy, xx = np.mgrid[0:h, 0:w]
+    g = 0.5 + 0.5 * np.sin((xx * 0.9 + yy * 1.6) / max(w, h) * np.pi * 2.2)
+    rng = np.random.default_rng(7)
+    grain = ndi_blur(rng.normal(0, 1, (h, w)), 1.2) * 0.05
+    t = np.array(tint, dtype=np.float32) / 255.0
+    if white:
+        col = np.clip(0.90 + 0.08 * g[..., None] + grain[..., None], 0, 1) * np.array([0.98, 0.975, 0.965])
+    else:
+        col = np.clip(t * (0.80 + 0.35 * g[..., None]) + grain[..., None], 0, 1)
+    a = (255 - mask.astype(np.float32)) / 255.0  # mask: 0 = foil
+    out = base_rgb.astype(np.float32) / 255.0 * (1 - a[..., None]) + col * a[..., None]
+    return (out * 255).astype(np.uint8)
+
+
+def ndi_blur(x, s):
+    from scipy import ndimage
+    return ndimage.gaussian_filter(x, s)
+
+
+def card_sim(key, side):
+    art = np.asarray(Image.open(f"{SRC}/{key}_{side}_art_bleed.png").convert("RGB"))
+    m = np.asarray(Image.open(f"{SRC}/{key}_{side}_foil_mask.png").convert("L"))
+    sim = foil_layer(m, art, LAV, white=(side == "back"))
+    sim = sim[B:-B, B:-B]   # trim
+    return Image.fromarray(sim)
+
+
+def framed(card, w, edge=True):
+    h = int(round(w * card.height / card.width))
+    c = card.resize((w, h), Image.LANCZOS)
+    pad = 10
+    can = Image.new("RGBA", (w + 2 * pad + 30, h + 2 * pad + 30), (0, 0, 0, 0))
+    sh = Image.new("RGBA", can.size, (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rectangle([pad + 12, pad + 16, pad + 12 + w, pad + 16 + h], fill=(0, 0, 0, 90))
+    sh = sh.filter(ImageFilter.GaussianBlur(10))
+    can.alpha_composite(sh)
+    can.paste(c, (pad, pad))
+    if edge:  # lavender foil edge, shown as a hairline rim
+        ImageDraw.Draw(can).rectangle([pad - 3, pad - 3, pad + w + 2, pad + h + 2], outline=LAV + (255,), width=3)
+    return can
+
+
+def wrap(d, text, font, maxw):
+    words, lines, cur = text.split(), [], ""
+    for wd in words:
+        t = (cur + " " + wd).strip()
+        if d.textlength(t, font=font) <= maxw: cur = t
+        else: lines.append(cur); cur = wd
+    lines.append(cur); return lines
+
+
+def proof_sheet():
+    W, H = 2400, 3050
+    S = Image.new("RGB", (W, H), (250, 248, 244)); d = ImageDraw.Draw(S)
+    L, R = 110, W - 110
+    lg = logo(56); S.paste(lg, (L, 70), lg)
+    d.text((R, 72), f"PROOF v1  ·  {ON}", font=fb(44), fill=INK, anchor="ra")
+    d.text((R, 132), "Braveheart Entertainment  ·  4 names  ·  3 × 2 in  ·  32pt soft-touch", font=fr(30), fill=MUTE, anchor="ra")
+    d.line([L, 200, R, 200], fill=LINE, width=3)
+    y = 240
+    d.text((L, y), "FRONTS  ·  one per name, built 1:1 from your print files", font=fb(30), fill=INK); y += 60
+    cw = 1030
+    for i, (key, name, qty) in enumerate(NAMES):
+        col, row = i % 2, i // 2
+        x0 = L + col * (cw + 80); y0 = y + row * 780
+        fr_ = framed(card_sim(key, "front"), cw)
+        S.paste(fr_, (x0 - 10, y0), fr_)
+        d.text((x0, y0 + fr_.height + 4), f"{name}", font=fb(32), fill=INK)
+        d.text((x0 + cw, y0 + fr_.height + 4), f"{qty} cards", font=fr(30), fill=MUTE, anchor="ra")
+    y += 2 * 780 + 70
+    d.text((L, y), "BACK  ·  same for all four", font=fb(30), fill=INK); y += 60
+    bk = framed(card_sim("TY_WALKER", "back"), cw)
+    S.paste(bk, (L - 10, y), bk)
+    # finish legend + spec box (right column)
+    x = L + cw + 80; yy = y
+    d.text((x, yy), "FINISHES", font=fb(30), fill=INK); yy += 54
+    items = [((163, 122, 160), "Lavender foil: names (front)", "Matte Lilac 157M, a satin metallic. Photos on your card come before print."),
+             ((245, 243, 238), "White foil: BRAVEHEART (back)", "Opaque white. Stops where the dragonfly and ENTERTAINMENT cross it, as in your file."),
+             ((163, 122, 160), "Lavender foil edges", "All four sides, matched to the names."),
+             ((20, 20, 24), "Full colour both sides", "Your art as sent: blacks, dragonfly, titles, contact lines, icons.")]
+    for col_, t1, t2 in items:
+        d.rectangle([x, yy + 6, x + 34, yy + 40], fill=col_, outline=(150, 145, 140), width=2)
+        d.text((x + 52, yy), t1, font=fm(28), fill=INK)
+        for ln in wrap(d, t2, fr(24), R - x - 52):
+            yy += 34; d.text((x + 52, yy), ln, font=fr(24), fill=MUTE)
+        yy += 58
+    yy += 6
+    d.line([x, yy, R, yy], fill=LINE, width=2); yy += 22
+    spec = ["Size 3 × 2 in, square corners", "32pt card, soft-touch both sides",
+            "1,250 cards: Ty 500 · Dan, Joy, Rebecca 250 each", "Nothing changed in your art"]
+    for s_ in spec:
+        d.text((x, yy), s_, font=fr(26), fill=INK); yy += 40
+    # approval band
+    by = H - 250
+    d.rectangle([L, by, R, by + 120], fill=(255, 255, 255), outline=LINE, width=2)
+    d.text((L + 30, by + 22), "Check every name, title, phone, email and handle.", font=fm(28), fill=INK)
+    d.text((L + 30, by + 66), "Reply with changes, or click Approve Proof on your order page. Nothing prints until you approve.",
+           font=fr(26), fill=MUTE)
+    d.text((L, H - 90), "Colours on screen are a simulation; foil shown as a stand-in. Peppermint  ·  printpeppermint.com",
+           font=fr(22), fill=MUTE)
+    S.save(f"{OUT}/{ON}_proof_v1.jpg", quality=90)
+    return S
+
+
+def production_key(rep):
+    W, H = 2400, 3100
+    S = Image.new("RGB", (W, H), (255, 255, 255)); d = ImageDraw.Draw(S)
+    L, R = 110, W - 110
+    lg = logo(56); S.paste(lg, (L, 70), lg)
+    d.text((R, 72), f"PRODUCTION KEY v01  ·  {ON}", font=fb(44), fill=INK, anchor="ra")
+    d.text((R, 132), "Plates v01 · built from customer print package (Lane 1)", font=fr(30), fill=MUTE, anchor="ra")
+    d.line([L, 200, R, 200], fill=LINE, width=3)
+    y = 240
+    rows = [("Product", "Business cards, 4 names"), ("Trim", "3 × 2 in (76.2 × 50.8 mm), square corners; bleed 1/16 in"),
+            ("Quantity", "1,250 total: TY 500 · DAN 250 · JOY 250 · REBECCA 250"),
+            ("Stock", "32pt card, soft-touch matte laminate both sides"),
+            ("Front", "CMYK + hot foil HF-CH-157M Matte Lilac (names), per-name plate"),
+            ("Back", "CMYK + hot foil HF-CH-OPAQUE-WHITE (BRAVEHEART), shared plate"),
+            ("Edges", "Foil edge, lavender to match HF-CH-157M, all 4 sides (no plate)"),
+            ("Rich black", "C60 M40 Y40 K100, TAC ≤ 300%; fine reversed type keylined to K only"),
+            ("In-hand", "No hard date given  ·  Priority: no"),
+            ("Approval", "Customer proof v1 pending; colour photo step (foil on stock) before print")]
+    for k, v in rows:
+        d.text((L, y), k, font=fb(28), fill=INK); d.text((L + 330, y), v, font=fr(28), fill=INK); y += 52
+    y += 20; d.line([L, y, R, y], fill=LINE, width=2); y += 30
+    d.text((L, y), "PLATES (K100 = foil, vector; CMYK = 600 ppi from customer art)", font=fb(28), fill=INK); y += 52
+    plates = ["BACK_1-CMYK_v01  (all names)", "BACK_2-FOIL-HF-CH-OPAQUE-WHITE-K100_v01  (all names)"]
+    for s in ["TY", "DAN", "JOY", "REBECCA"]:
+        plates += [f"FRONT_1-CMYK_{s}_v01", f"FRONT_2-FOIL-HF-CH-157M-K100_{s}_v01"]
+    for p in plates:
+        d.text((L + 20, y), f"{ON}_{p}", font=fr(26), fill=INK); y += 42
+    y += 20; d.line([L, y, R, y], fill=LINE, width=2); y += 30
+    d.text((L, y), "PAY-ATTENTION", font=fb(28), fill=(180, 60, 50)); y += 50
+    pa = ["Contact lines + titles ≈ 4–4.5 pt reversed white out of rich black (customer's design). CMY keylined back 0.13 mm; keep register tight.",
+          "White foil BRAVEHEART knocks out around the dragonfly and the ENTERTAINMENT script (customer mask). Knockouts narrow to ≈ 0.15–0.16 mm at the script (≈5% of knockout length under the 0.15 mm floor); foil must not fill them.",
+          "Lavender foil sits over the printed lavender names (no knockout under foil).",
+          "Foil colour: HF-CH-157M is the pick; colour photo on the stock goes to the customer before print. Alternate: HF-CH-150 Purple (gloss)."]
+    for t in pa:
+        for i, ln in enumerate(wrap(d, "• " + t, fr(26), R - L - 20)):
+            d.text((L + 20, y), ln, font=fr(26), fill=INK); y += 38
+        y += 8
+    # thumbnails of each foil mask over art (finish map, neon green)
+    y += 20
+    d.text((L, y), "FINISH MAP (foil = green)", font=fb(28), fill=INK); y += 50
+    tw = 520; x = L
+    for key in ["TY_WALKER", "DAN_V_SHEA", "JOY_D_PETERSON", "REBECCA_LEVY", "BACK"]:
+        k2, side = ("TY_WALKER", "back") if key == "BACK" else (key, "front")
+        art = Image.open(f"{SRC}/{k2}_{side}_art_bleed.png").convert("RGB")
+        m = Image.open(f"{SRC}/{k2}_{side}_foil_mask.png").convert("L")
+        grey = art.convert("L").convert("RGB")
+        green = Image.new("RGB", art.size, (57, 255, 20))
+        comp = Image.composite(green, grey, Image.eval(m, lambda v: 255 - v)).crop((B, B, art.width - B, art.height - B))
+        th = comp.resize((tw if key != "BACK" else tw, int(tw * comp.height / comp.width)))
+        if x + tw > R: x = L; y += th.height + 60
+        S.paste(th, (x, y)); d.text((x, y + th.height + 6), key.replace("_", " ").title(), font=fr(22), fill=MUTE)
+        x += tw + 30
+    S.save(f"{OUT}/{ON}_production_key_v01.jpg", quality=90)
+
+
+if __name__ == "__main__":
+    rep = json.load(open(f"{OUT}/report.json"))
+    proof_sheet(); production_key(rep)
+    # one-page proof PDF (raster, customer-safe)
+    import img2pdf
+    open(f"{OUT}/{ON}_proof_v1.pdf", "wb").write(img2pdf.convert([f"{OUT}/{ON}_proof_v1.jpg"], dpi=200))
+    print(hashlib.sha256(open(f"{OUT}/{ON}_proof_v1.jpg", "rb").read()).hexdigest())

@@ -1,0 +1,596 @@
+[
+{
+"line": "colorplan",
+"shade": "Adriatic",
+"hex": "#2E6A82",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Amethyst",
+"hex": "#6E4E8E",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Azure Blue",
+"hex": "#5B8FC7",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Bagdad Brown",
+"hex": "#5C4433",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Beauty Coral",
+"hex": "#EE7361",
+"has_swatch": false
+},
+{
+"line": "colorplan",
+"shade": "Bitter Chocolate",
+"hex": "#3A2A22",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Bright Orange",
+"hex": "#F05A22",
+"has_swatch": false
+},
+{
+"line": "colorplan",
+"shade": "Bright Red",
+"hex": "#CE1F26",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Bright White",
+"hex": "#F7F7F4",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Candy Pink",
+"hex": "#EFAFC0",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Chartreuse",
+"hex": "#C9C13F",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "China White",
+"hex": "#EDE9DE",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Citrine",
+"hex": "#E7C93F",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Claret",
+"hex": "#6E1F2C",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Cobalt",
+"hex": "#26478F",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Cool Blue",
+"hex": "#A9C4DA",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Cool Grey",
+"hex": "#C6C4CB",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Dark Grey",
+"hex": "#4A4A48",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Ebony",
+"hex": "#1B1B1B",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Emerald",
+"hex": "#4E9E7E",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Factory Yellow",
+"hex": "#F2D02C",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Forest",
+"hex": "#1F4436",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Fuchsia Pink",
+"hex": "#C6246B",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Harvest",
+"hex": "#E0B84F",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Hot Pink",
+"hex": "#E0447F",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Ice White",
+"hex": "#F2F3F1",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Imperial Blue",
+"hex": "#12233F",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Lavender",
+"hex": "#C4BEDA",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Lockwood Green",
+"hex": "#6E7A4F",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Mandarin",
+"hex": "#E9702A",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Marrs Green",
+"hex": "#00857D",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Mid Blue",
+"hex": "#3C6BA5",
+"has_swatch": false
+},
+{
+"line": "colorplan",
+"shade": "Mid Green",
+"hex": "#7C9A72",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Mist",
+"hex": "#DCD7D0",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Natural",
+"hex": "#EDE7D8",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "New Blue",
+"hex": "#1F4FA0",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Nubuck Brown",
+"hex": "#7A5C43",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Pale Grey",
+"hex": "#CFD0CB",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Park Green",
+"hex": "#2E6B4F",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Pistachio",
+"hex": "#CBD9A6",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Powder Green",
+"hex": "#BFD3C2",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Pristine White",
+"hex": "#F4F2EC",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Purple",
+"hex": "#4B2E64",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Racing Green",
+"hex": "#173B2E",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Real Grey",
+"hex": "#8E8F8A",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Rose Quartz",
+"hex": "#E4C6C4",
+"has_swatch": false
+},
+{
+"line": "colorplan",
+"shade": "Royal Blue",
+"hex": "#1B3A8C",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Rust",
+"hex": "#B85C33",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Sand",
+"hex": "#D8C7A4",
+"has_swatch": false
+},
+{
+"line": "colorplan",
+"shade": "Sapphire",
+"hex": "#16345F",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Scarlet",
+"hex": "#C4242B",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Slate",
+"hex": "#6B717A",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Smoke",
+"hex": "#6F6E6A",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Sorbet Yellow",
+"hex": "#F6E7A6",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Stone",
+"hex": "#CFC7B8",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Tabriz Blue",
+"hex": "#294A63",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Turquoise",
+"hex": "#00857E",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Vellum White",
+"hex": "#EFEADA",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "Vermilion",
+"hex": "#D9402B",
+"has_swatch": true
+},
+{
+"line": "colorplan",
+"shade": "White Frost",
+"hex": "#EFEFF0",
+"has_swatch": true
+},
+{
+"line": "gmund-bier",
+"shade": "Ale",
+"hex": "#8f4636",
+"has_swatch": true
+},
+{
+"line": "gmund-bier",
+"shade": "Bock",
+"hex": "#3f3128",
+"has_swatch": true
+},
+{
+"line": "gmund-bier",
+"shade": "Lager",
+"hex": "#ded5c2",
+"has_swatch": true
+},
+{
+"line": "gmund-bier",
+"shade": "Pils",
+"hex": "#e59535",
+"has_swatch": true
+},
+{
+"line": "gmund-bier",
+"shade": "Weizen",
+"hex": "#ece9e4",
+"has_swatch": true
+},
+{
+"line": "gmund-bio-cycle",
+"shade": "Cannabis Hanf",
+"hex": "#dfdbd2",
+"has_swatch": true
+},
+{
+"line": "gmund-bio-cycle",
+"shade": "Chlorophyll",
+"hex": "#b3a43e",
+"has_swatch": true
+},
+{
+"line": "gmund-colors-matt",
+"shade": "Harbour Mist",
+"hex": "#adc1c8",
+"has_swatch": true
+},
+{
+"line": "gmund-colors-matt",
+"shade": "Sage",
+"hex": "#a3b688",
+"has_swatch": true
+},
+{
+"line": "gmund-colors-matt",
+"shade": "Burgundy",
+"hex": "#78454e",
+"has_swatch": true
+},
+{
+"line": "gmund-colors-matt",
+"shade": "Cocoa",
+"hex": "#87705f",
+"has_swatch": true
+},
+{
+"line": "gmund-colors-matt",
+"shade": "Cream",
+"hex": "#e8e2d6",
+"has_swatch": true
+},
+{
+"line": "gmund-colors-matt",
+"shade": "Ink Black",
+"hex": "#29272c",
+"has_swatch": true
+},
+{
+"line": "gmund-colors-matt",
+"shade": "Blush",
+"hex": "#f4cecc",
+"has_swatch": true
+},
+{
+"line": "gmund-colors-matt",
+"shade": "Camel",
+"hex": "#a68360",
+"has_swatch": true
+},
+{
+"line": "gmund-colors-matt",
+"shade": "Slate Blue",
+"hex": "#57748a",
+"has_swatch": true
+},
+{
+"line": "gmund-colors-matt",
+"shade": "Olive Slate",
+"hex": "#60685c",
+"has_swatch": true
+},
+{
+"line": "gmund-colors-matt",
+"shade": "Pebble Grey",
+"hex": "#b2b4b0",
+"has_swatch": true
+},
+{
+"line": "gmund-colors-matt",
+"shade": "Dove Grey",
+"hex": "#b0adac",
+"has_swatch": true
+},
+{
+"line": "gmund-colors-matt",
+"shade": "Chalk Grey",
+"hex": "#c6c8c3",
+"has_swatch": true
+},
+{
+"line": "gmund-colors-matt",
+"shade": "Willow Grey",
+"hex": "#c6c8ba",
+"has_swatch": true
+},
+{
+"line": "gmund-colors-matt",
+"shade": "Sand",
+"hex": "#dec9ab",
+"has_swatch": true
+},
+{
+"line": "gmund-colors-matt",
+"shade": "Mustard",
+"hex": "#c4b74c",
+"has_swatch": true
+},
+{
+"line": "gmund-colors-matt",
+"shade": "Sunflower",
+"hex": "#fcd150",
+"has_swatch": true
+},
+{
+"line": "gmund-colors-matt",
+"shade": "Chartreuse",
+"hex": "#acd45f",
+"has_swatch": true
+},
+{
+"line": "gmund-colors-matt",
+"shade": "Cyan",
+"hex": "#0489b9",
+"has_swatch": true
+},
+{
+"line": "gmund-colors-matt",
+"shade": "Tangerine",
+"hex": "#f37430",
+"has_swatch": true
+},
+{
+"line": "gmund-colors-matt",
+"shade": "Hot Pink",
+"hex": "#d5589b",
+"has_swatch": true
+},
+{
+"line": "gmund-colors-matt",
+"shade": "Espresso",
+"hex": "#493a38",
+"has_swatch": true
+},
+{
+"line": "gmund-colors-matt",
+"shade": "Rust",
+"hex": "#844d3b",
+"has_swatch": true
+},
+{
+"line": "gmund-colors-matt",
+"shade": "Cornflower",
+"hex": "#6f8ec7",
+"has_swatch": true
+},
+{
+"line": "gmund-colors-matt",
+"shade": "Crimson",
+"hex": "#930f1c",
+"has_swatch": true
+},
+{
+"line": "gmund-colors-matt",
+"shade": "Taupe",
+"hex": "#bdad9e",
+"has_swatch": true
+},
+{
+"line": "gmund-colors-matt",
+"shade": "Racing Green",
+"hex": "#0b542e",
+"has_swatch": true
+},
+{
+"line": "gmund-colors-matt",
+"shade": "Olive",
+"hex": "#828c1c",
+"has_swatch": true
+},
+{
+"line": "gmund-colors-matt",
+"shade": "Seafoam",
+"hex": "#cce6e2",
+"has_swatch": true
+},
+{
+"line": "gmund-colors-matt",
+"shade": "Coral",
+"hex": "#f99ba7",
+"has_swatch": true
+},
+{
+"line": "gmund-colors-matt",
+"shade": "Lavender",
+"hex": "#cec1df",
+"has_swatch": true
+},
+{
+"line": "gmund-colors-matt",
+"shade": "Dusty Rose",
+"hex": "#d8b3ab",
+"has_swatch": true
+}
+]

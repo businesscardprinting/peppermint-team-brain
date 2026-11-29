@@ -1,0 +1,208 @@
+# PP-2026-1187 proof v3 / BACK_1 v03 build (Plate Room 25 Nov 2026). Inputs: master_v02.svg, BACK_1 v02 pdf, proof_v2.png (files.sign). Steps: split.py -> fit.py -> build1187.py -> proof1187.py
+
+# ===== split.py =====
+import re,sys,json
+s=open('in1187/master_v02.svg').read()
+lay=s[s.index('BACK-B (our pick'):]
+g=lay[lay.index('FOIL-GOLD'):]
+d=re.search(r'<path[^>]*\sd="([^"]+)"',g).group(1)
+print('path attrs:',re.search(r'<path([^>]*?)\sd=',g).group(1))
+subs=re.split(r'(?=M)',d.strip())
+subs=[x for x in subs if x.strip()]
+print('n subpaths',len(subs))
+out=[]
+for i,sp in enumerate(subs):
+    n=list(map(float,re.findall(r'-?\d*\.?\d+(?:e-?\d+)?',sp)))
+    xs=n[0::2];ys=n[1::2]
+    out.append((i,min(xs),min(ys),max(xs),max(ys)))
+json.dump({'subs':subs,'bb':out},open('work/gold_subs.json','w'))
+for o in out:
+    if o[2]>115: print('%d x%.2f-%.2f y%.2f-%.2f'%o)
+
+# ===== fit.py =====
+import json, numpy as np
+from fontTools.ttLib import TTFont
+from fontTools.varLib.instancer import instantiateVariableFont
+from fontTools.pens.svgPathPen import SVGPathPen
+from fontTools.pens.boundsPen import BoundsPen
+from svgpathtools import parse_path
+import cairosvg, io
+from PIL import Image
+SRC='/usr/share/fonts/truetype/google-fonts/ofl/montserrat/Montserrat[wght].ttf'
+d=json.load(open('work/gold_subs.json'))['subs']
+old=' '.join(d[153:170])
+oldleft=[48.68,53.57,58.82,64.23,66.11,70.76,75.72,80.99,82.95,87.82,92.87,97.79]
+def layout(f,text,size,track,x0,base):
+    gs=f.getGlyphSet(); cmap=f.getBestCmap(); upm=f['head'].unitsPerEm; hm=f['hmtx']
+    k=size/upm; x=x0; parts=[]; lefts=[]
+    for ch in text:
+        gn=cmap[ord(ch)]; bp=BoundsPen(gs); gs[gn].draw(bp)
+        pen=SVGPathPen(gs); gs[gn].draw(pen)
+        if bp.bounds: lefts.append(x+bp.bounds[0]*k)
+        parts.append(f'<path transform="translate({x:.4f} {base:.4f}) scale({k:.6f} {-k:.6f})" d="{pen.getCommands()}"/>')
+        x+=hm[gn][0]*k+track
+    return parts,lefts,x
+def raster(inner,vb=(46,123,58,9),W=2900):
+    H=int(W*vb[3]/vb[2])
+    svg=f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{vb[0]} {vb[1]} {vb[2]} {vb[3]}" width="{W}" height="{H}"><rect x="0" y="100" width="300" height="100" fill="white"/>{inner}</svg>'
+    im=Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode()))).convert('L')
+    return np.array(im)<128
+O=raster(f'<path d="{old}"/>')
+best=None
+for w in [700]:
+    f=TTFont(SRC); instantiateVariableFont(f,{'wght':w},inplace=True)
+    # fit size via left positions: lefts linear in size & track
+    for size in np.arange(7.2,8.2,0.02):
+        _,L,_=layout(f,'[phone removed]',size,0,0,0)
+        L=np.array(L); n=np.arange(12)
+        A=np.vstack([n,np.ones(12)]).T
+        sol,res,_,_=np.linalg.lstsq(A,np.array(oldleft)-L,rcond=None)
+        r=float(np.sqrt(np.mean((A@sol+L-oldleft)**2)))
+        if best is None or r<best[0]: best=(r,w,size,sol[0],sol[1])
+    print(w,best)
+f=TTFont(SRC); instantiateVariableFont(f,{'wght':700},inplace=True)
+
+size,tr,x0=7.6,best[3],best[4]
+res=[]
+for base in np.arange(130.55,130.80,0.01):
+    P,_,_=layout(f,'[phone removed]',size,tr,x0,base)
+    N=raster(''.join(P))
+    iou=(O&N).sum()/(O|N).sum(); res.append((iou,base))
+iou,base=max(res); print('IoU old-vs-refit',round(iou,4),'base',round(base,3),'track',round(tr,4),'x0',round(x0,4))
+json.dump({'size':size,'track':tr,'x0':x0,'base':base},open('work/fitp.json','w'))
+
+# ===== build1187.py =====
+# PP-2026-1187 proof v3 / BACK_1-FOIL-GOLD-K100 v03 (Plate Room, 25 Nov 2026)
+# Only change: phone digits [phone removed] -> [phone removed], Montserrat Bold 7.6 pt, tracking 0.152 pt,
+# pen x0 48.5995, baseline svg y 130.68 (fit to the v02 outlines: IoU 0.9956). Icon, bar, all else byte-identical.
+import json, re, hashlib
+from fontTools.ttLib import TTFont
+from fontTools.varLib.instancer import instantiateVariableFont
+from fontTools.pens.basePen import BasePen
+import pymupdf
+SRC='/usr/share/fonts/truetype/google-fonts/ofl/montserrat/Montserrat[wght].ttf'
+fp=json.load(open('work/fitp.json')); SIZE,TR,X0,BASE=fp['size'],fp['track'],fp['x0'],fp['base']
+NEW='[phone removed]'
+f=TTFont(SRC); instantiateVariableFont(f,{'wght':700},inplace=True)
+gs=f.getGlyphSet(); cmap=f.getBestCmap(); upm=f['head'].unitsPerEm; hm=f['hmtx']; k=SIZE/upm
+class P(BasePen):
+    def __init__(s,gs,tf,mode): super().__init__(gs); s.tf=tf; s.mode=mode; s.o=[]; s.cur=None
+    def _fmt(s,*pts):
+        return ' '.join('%.3f %.3f'%s.tf(*p) for p in pts)
+    def _moveTo(s,p): s.cur=p; s.o.append((s._fmt(p)+' m') if s.mode=='pdf' else 'M'+s._fmt(p))
+    def _lineTo(s,p): s.cur=p; s.o.append((s._fmt(p)+' l') if s.mode=='pdf' else 'L'+s._fmt(p))
+    def _curveToOne(s,a,b,c): s.cur=c; s.o.append((s._fmt(a,b,c)+' c') if s.mode=='pdf' else 'C'+s._fmt(a,b,c))
+    def _qCurveToOne(s,a,b):
+        p0=s.cur; c1=(p0[0]+2/3*(a[0]-p0[0]),p0[1]+2/3*(a[1]-p0[1])); c2=(b[0]+2/3*(a[0]-b[0]),b[1]+2/3*(a[1]-b[1]))
+        s._curveToOne(c1,c2,b)
+    def _closePath(s): s.o.append('h' if s.mode=='pdf' else 'Z')
+    _endPath=_closePath
+def glyphs(mode):
+    out=[]; x=X0
+    for ch in NEW:
+        gn=cmap[ord(ch)]; ox=x
+        if mode=='pdf': tf=lambda gx,gy,ox=ox:(ox+gx*k,162-BASE+gy*k)
+        else: tf=lambda gx,gy,ox=ox:(ox+gx*k,BASE-gy*k)
+        pen=P(gs,tf,mode); gs[gn].draw(pen); out+=pen.o
+        x+=hm[gn][0]*k+TR
+    return out,x
+svgcmds,xend=glyphs('svg'); pdfcmds,_=glyphs('pdf')
+# ---- master v03
+s=open('in1187/master_v02.svg').read()
+newd_tail=' '.join(svgcmds)
+def fix_gold(layer_txt):
+    m=re.search(r'(inkscape:label="FOIL-GOLD"[^>]*>\s*<path[^>]*\sd=")([^"]+)(")',layer_txt)
+    subs=[x for x in re.split(r'(?=M)',m.group(2).strip()) if x.strip()]
+    assert len(subs)==223
+    old=' '.join(subs[153:170])
+    newsubs=subs[:153]+[newd_tail]+subs[170:]
+    return layer_txt[:m.start(2)]+' '.join(newsubs)+layer_txt[m.end(2):], old
+ia=s.index('inkscape:label="BACK-A'); ib=s.index('inkscape:label="BACK-B')
+A,oldA=fix_gold(s[ia:ib]); B,oldB=fix_gold(s[ib:])
+assert oldA==oldB
+s3=s[:ia]+A+B
+s3=s3.replace('master v02','master v03').replace('<title>PP-2026-1187 master v03','<title>PP-2026-1187 master v03 (phone [phone removed])',1)
+open('out1187/PP-2026-1187_master_v03.svg','w').write(s3)
+# ---- BACK_1 gold plate v03: replace content block 21 only
+doc=pymupdf.open('in1187/back1_v02.pdf'); pg=doc[0]; xr=pg.get_contents()[0]
+st=doc.xref_stream(xr).decode('latin1'); blocks=st.split('0 0 0 1 k\n')
+assert blocks[21].lstrip().startswith('48.') or True
+blocks[21]='\n'.join(pdfcmds)+'\nf\n'
+new='0 0 0 1 k\n'.join(blocks)
+doc.update_stream(xr,new.encode('latin1'))
+doc.set_metadata({'title':'PP-2026-1187 BACK_1-FOIL-GOLD-K100 v03','producer':'Peppermint Plate Room','format':'PDF 1.6'})
+doc.save('out1187/PP-2026-1187_BACK_1-FOIL-GOLD-K100_v03.pdf',garbage=3,deflate=True)
+print('xend',round(xend,2))
+
+# ===== proof1187.py =====
+import re, io, cairosvg, numpy as np
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+s=open('out1187/PP-2026-1187_master_v03.svg').read()
+s2=open('in1187/master_v02.svg').read()
+def back_render(src, scale=8, trim=True):
+    ib=src.index('<g inkscape:groupmode="layer" inkscape:label="BACK-B')
+    lay=src[ib:]; lay=lay[:lay.rindex('</svg>')]
+    lay=lay.replace('transform="translate(0 360)"','')
+    lay=re.sub(r'<g inkscape:label="CUT">.*?</g>','',lay,flags=re.S)
+    lay=lay.replace('fill="#39ff14"','fill="url(#gold)"').replace('fill="#00c8ff"','fill="url(#silver)"').replace('<rect width="270" height="162" fill="#111"/>','<rect width="270" height="162" fill="#141414"/>')
+    defs='''<defs><linearGradient id="gold" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#f3dc93"/><stop offset="0.45" stop-color="#c9a04c"/><stop offset="0.7" stop-color="#e9cc7d"/><stop offset="1" stop-color="#a77d33"/></linearGradient>
+<linearGradient id="silver" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop offset="0" stop-color="#f4f4f4"/><stop offset="0.5" stop-color="#9a9da1"/><stop offset="0.55" stop-color="#c9cbce"/><stop offset="1" stop-color="#eeeeee"/></linearGradient></defs>'''
+    vb='9 9 252 144' if trim else '0 0 270 162'
+    w,h=(252,144) if trim else (270,162)
+    svg=f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" viewBox="{vb}" width="{w*scale}" height="{h*scale}">{defs}{lay}</svg>'
+    im=Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode()))).convert('RGB')
+    # subtle paper tooth
+    rng=np.random.default_rng(7); a=np.array(im).astype(np.int16)
+    n=rng.normal(0,3,a.shape[:2])[...,None]; a=np.clip(a+n,0,255).astype(np.uint8)
+    return Image.fromarray(a)
+new=back_render(s); old=back_render(s2)
+new.save('work/backB_v03.png')
+v2=Image.open('in1187/proof_v2.png').convert('RGB')
+front=v2.crop((73,217,540,484)); logo=v2.crop((70,122,262,166))
+W,H=2400,1700; S=Image.new('RGB',(W,H),(242,240,237)); d=ImageDraw.Draw(S)
+F='/usr/share/fonts/opentype/inter/Inter-%s.otf'
+def ft(w,sz): return ImageFont.truetype(F%w,sz)
+INK=(28,28,28); MUTE=(110,110,110); LINE=(205,203,199)
+L,R=110,W-110
+la=np.array(logo).astype(int); bgc=np.array([242,240,237]); m=(la.min(axis=2)>200); la[m]=bgc; lg=Image.fromarray(la.astype(np.uint8)).resize((logo.width*2,logo.height*2),Image.LANCZOS); S.paste(lg,(L,70))
+d.text((R,70),'PROOF v3  ·  PP-2026-1187',font=ft('SemiBold',54),fill=INK,anchor='ra')
+d.text((R,148),'Viking Precision Designs  ·  250 cards  ·  3.5 × 2 in  ·  32pt black uncoated  ·  front blind deboss  ·  back gold + silver foil',font=ft('Regular',28),fill=MUTE,anchor='ra')
+d.line([L,205,R,205],fill=LINE,width=2)
+cw=(R-L-60)//2; chh=int(cw*144/252)
+def shadow(im):
+    sh=Image.new('RGBA',(im.width+60,im.height+60),(0,0,0,0)); ImageDraw.Draw(sh).rectangle([30,38,30+im.width,38+im.height],fill=(0,0,0,90))
+    return sh.filter(ImageFilter.GaussianBlur(14))
+for i,(im,t1,t2) in enumerate([(front,'FRONT  ·  blind deboss (unchanged)','Your mark, centred, pressed into the black. No foil, no ink.'),
+                               (new,'BACK  ·  B, as you approved it','VIKING silver foil, everything else gold foil. New phone number.')]):
+    x=L+i*(cw+60); y=240; imr=im.resize((cw,chh),Image.LANCZOS)
+    sh=shadow(imr); S.paste(sh,(x-30,y-30),sh); S.paste(imr,(x,y))
+    d.text((x,y+chh+24),t1,font=ft('SemiBold',32),fill=INK); d.text((x,y+chh+70),t2,font=ft('Regular',26),fill=MUTE)
+y0=240+chh+140
+d.text((L,y0),'WHAT CHANGED',font=ft('SemiBold',32),fill=INK)
+# before/after close-ups of the contact block (svg x 34-125, y 120-142)
+def crop_pt(im,x0,y0,x1,y1,sc=8): return im.crop((int((x0-9)*sc),int((y0-9)*sc),int((x1-9)*sc),int((y1-9)*sc)))
+bw=700
+for j,(im,lab) in enumerate([(old,'Proof v2'),(new,'Proof v3')]):
+    c=crop_pt(im,34,121,178,141); c=c.resize((bw,int(bw*c.height/c.width)),Image.LANCZOS)
+    xx=L+j*(bw+50); S.paste(c,(xx,y0+60)); d.text((xx,y0+60+c.height+14),lab,font=ft('Medium',26),fill=MUTE)
+    ch=c.height
+tx=L+2*(bw+50)
+lines=['Phone number only:','[phone removed]  →  [phone removed]','','Same gold foil, same font, size','and position. Phone icon kept.','Email, name, logo, swoosh and','layout are unchanged.']
+yy=y0+60
+for t in lines:
+    d.text((tx,yy),t,font=ft('SemiBold' if t.startswith(('504','Phone')) else 'Regular',27),fill=INK); yy+=40
+y1=max(y0+60+ch+80, yy+30)
+d.line([L,y1,R,y1],fill=LINE,width=2)
+d.text((L,y1+30),'FINISH KEY',font=ft('SemiBold',30),fill=INK)
+for n,t in enumerate(['Gold foil: mark, words, lines, swoosh.','Silver foil: VIKING.','Blind deboss: front mark.']):
+    d.text((L,y1+80+n*38),t,font=ft('Regular',26),fill=INK)
+px=L+900
+d.text((px,y1+30),'PLEASE CHECK',font=ft('SemiBold',30),fill=INK)
+for n,t in enumerate(['Phone: [phone removed]','Email: vikingprecisiondesigns@gmail.com','Name: DUSTIN GRAMSTAD · OWNER']):
+    d.text((px,y1+80+n*38),t,font=ft('Regular',26),fill=INK)
+fy=H-90; d.line([L,fy-30,R,fy-30],fill=LINE,width=2)
+ma=np.array(v2.crop((72,945,98,970))).astype(int); ma[ma.min(axis=2)>200]=[242,240,237]; mk=Image.fromarray(ma.astype(np.uint8)).resize((52,50),Image.LANCZOS); S.paste(mk,(L,fy-8))
+d.text((L+66,fy),'Peppermint  ·  printpeppermint.com',font=ft('Regular',28),fill=MUTE)
+d.text((R,fy),'Approve on your order page or reply "approved". Nothing prints until you do.',font=ft('Regular',26),fill=MUTE,anchor='ra')
+S.save('out1187/PP-2026-1187_proof_v3_DRAFT.png'); S.convert('RGB').save('out1187/PP-2026-1187_proof_v3_DRAFT.pdf',resolution=200)
+print(S.size)

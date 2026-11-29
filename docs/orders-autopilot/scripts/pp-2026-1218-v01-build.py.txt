@@ -1,0 +1,184 @@
+# PP-2026-1218 plates v01 build (run 407 F6). Sources: Lee's PDFs messages/quote-c0d20b31-.../IHA-Lee-Pantalone-{Front,Back}-Printer-Final.pdf (files.sign). For v02 (e.g. Travis email) edit PEOPLE and rerun. Proof sheet: f6/lib/sheet.py pattern (Inter + pp_brand logo).
+# ===== lib/textpath.py =====
+"""Outline text with fontTools (variable Montserrat instanced) and draw into a pymupdf shape."""
+from fontTools.ttLib import TTFont
+from fontTools.varLib import instancer
+from fontTools.pens.recordingPen import DecomposingRecordingPen
+from fontTools.pens.boundsPen import BoundsPen
+import pymupdf as fitz, functools
+
+VF = '/usr/share/fonts/truetype/google-fonts/ofl/montserrat/Montserrat[wght].ttf'
+
+@functools.lru_cache(None)
+def font(wght):
+    f = TTFont(VF)
+    return instancer.instantiateVariableFont(f, {'wght': wght})
+
+def layout(text, wght, kern=True):
+    f = font(wght); cmap = f.getBestCmap(); hmtx = f['hmtx']; gs = f.getGlyphSet()
+    names = [cmap[ord(c)] for c in text]
+    # GPOS kerning via simple pair lookup is complex; use hmtx advances (Montserrat kerning is light)
+    x = 0; out = []
+    for n in names:
+        out.append((n, x)); x += hmtx[n][0]
+    return out, x, gs, f['head'].unitsPerEm
+
+def width(text, wght, size, tracking=0):
+    _, adv, _, upm = layout(text, wght)
+    return adv * size / upm + tracking * size / 1000 * (len(text) - 1)
+
+def draw(shape, text, wght, size, x0, baseline, tracking=0):
+    """Draw outlined text; coordinates in fitz (top-down) points. Returns advance width."""
+    glyphs, adv, gs, upm = layout(text, wght)
+    s = size / upm; tr = tracking * size / 1000
+    for i, (n, gx) in enumerate(glyphs):
+        pen = DecomposingRecordingPen(gs); gs[n].draw(pen)
+        ox = x0 + gx * s + i * tr
+        P = lambda pt: fitz.Point(ox + pt[0] * s, baseline - pt[1] * s)
+        cur = None; start = None
+        for op, args in pen.value:
+            if op == 'moveTo':
+                cur = args[0]; start = cur
+            elif op == 'lineTo':
+                shape.draw_line(P(cur), P(args[0])); cur = args[0]
+            elif op == 'curveTo':
+                c1, c2, e = args; shape.draw_bezier(P(cur), P(c1), P(c2), P(e)); cur = e
+            elif op == 'qCurveTo':
+                pts = list(args)
+                # expand implied on-curve points
+                for k in range(len(pts) - 1):
+                    q = pts[k]
+                    e = pts[k + 1] if k == len(pts) - 2 else ((pts[k][0] + pts[k + 1][0]) / 2, (pts[k][1] + pts[k + 1][1]) / 2)
+                    c1 = (cur[0] + 2 / 3 * (q[0] - cur[0]), cur[1] + 2 / 3 * (q[1] - cur[1]))
+                    c2 = (e[0] + 2 / 3 * (q[0] - e[0]), e[1] + 2 / 3 * (q[1] - e[1]))
+                    shape.draw_bezier(P(cur), P(c1), P(c2), P(e)); cur = e
+            elif op in ('closePath', 'endPath'):
+                if cur is not None and start is not None and cur != start:
+                    shape.draw_line(P(cur), P(start))
+                cur = start
+    return adv * s + tr * (len(text) - 1)
+
+# ===== build.py =====
+"""PP-2026-1218 Ice House America pilot: Travis Anderson + Lee Pantalone. Plates v01 + previews.
+Source: Lee's outlined vector PDFs (270x162 pt, 1/8 in bleed). Names/titles from Jamie's typed lines (24 Nov 12:24 UTC)."""
+import sys, json
+sys.path.insert(0, '/tmp/claude-0/-home-claude/5160c085-fa70-53de-bf18-daae0d92694a/scratchpad/f6/lib')
+import pymupdf as fitz, numpy as np
+import textpath as T
+
+ON = 'PP-2026-1218'
+FRONT = fitz.open('lee_front.pdf')[0].get_drawings()
+BACK = fitz.open('lee_back.pdf')[0].get_drawings()
+
+NAVY = (0.0, 0.238, 0.336); TEAL = (0.027, 0.47, 0.552); BLUE = (0.0, 0.665, 0.851)
+PALE = (0.732, 0.908, 0.972); ORANGE = (0.955, 0.425, 0.031); WHITE = (1.0, 1.0, 1.0)
+def key(c): return tuple(round(v, 3) for v in c)
+INKS = {key(NAVY): 'PMS-302U', key(TEAL): 'PMS-3145U', key(BLUE): 'PMS-2995U', key(PALE): 'PMS-2995U@30', key(ORANGE): 'PMS-1585U', key(WHITE): 'PAPER'}
+PMS_RGB = {'PMS-302U': NAVY, 'PMS-3145U': TEAL, 'PMS-2995U': BLUE, 'PMS-1585U': ORANGE}
+
+# Layout (fitz top-down pt). Lee's file: name base 79.50, title base 91.41, rule y 100.0-100.9, email base 117.10, phone base 129.61
+LEAD = 9.2          # second title line (7.37 pt Montserrat Medium, ~1.25 leading)
+UP, DOWN = 6.2, 3.0  # upper group (name+title) up, lower group (rule, email, phone) down; total = LEAD
+X0 = 18.98
+
+PEOPLE = {
+    'LEE-PANTALONE': dict(name=None, title=['Vice President', 'Sales & Marketing'], email=None, phone=None),
+    'TRAVIS-ANDERSON': dict(name='Travis Anderson', title=['Sr. Director of', 'Strategic Accounts'],
+                            email='travis.anderson@icehouseamerica.com', phone='[phone removed]'),
+}
+
+def emit_item(sh, it, dx=0, dy=0):
+    o = fitz.Point(dx, dy)
+    for x in it['items']:
+        if x[0] == 'l': sh.draw_line(x[1] + o, x[2] + o)
+        elif x[0] == 'c': sh.draw_bezier(x[1] + o, x[2] + o, x[3] + o, x[4] + o)
+        elif x[0] == 're': sh.draw_rect(x[1] + (dx, dy, dx, dy))
+        elif x[0] == 'qu': sh.draw_quad(x[1] + o)
+
+def front_ops(person):
+    """List of (kind, colour, payload) in painter's order."""
+    P = PEOPLE[person]; ops = []
+    for i, it in enumerate(FRONT):
+        col = key(it['fill'])
+        if i == 10:   # name
+            if P['name'] is None: ops.append(('item', col, (it, 0, -UP)))
+            else: ops.append(('text', col, (P['name'], 600, 10.27, X0 - 0.38, 79.50 - UP)))
+        elif i == 11:  # title -> two lines
+            ops.append(('text', key(TEAL), (P['title'][0], 500, 7.37, X0 + 0.02, 91.40 - UP)))
+            ops.append(('text', key(TEAL), (P['title'][1], 500, 7.37, X0 + 0.02, 91.40 - UP + LEAD)))
+        elif i == 12: ops.append(('item', col, (it, 0, DOWN)))
+        elif i == 13:
+            if P['email'] is None: ops.append(('item', col, (it, 0, DOWN)))
+            else: ops.append(('text', col, (P['email'], 500, 5.60, X0 + 0.03, 117.10 + DOWN)))
+        elif i == 14:
+            if P['phone'] is None: ops.append(('item', col, (it, 0, DOWN)))
+            else: ops.append(('text', col, (P['phone'], 500, 5.97, X0 + 0.02, 129.60 + DOWN)))
+        else: ops.append(('item', col, (it, 0, 0)))
+    return ops
+
+def back_ops():
+    return [('item', key(it['fill'] or it['color']), (it, 0, 0)) for it in BACK]
+
+def paint(page, ops, colour_of):
+    """colour_of(col) -> fill colour tuple (RGB 3 or CMYK 4) or None to skip."""
+    for kind, col, pl in ops:
+        fill = colour_of(col)
+        if fill is None: continue
+        sh = page.new_shape()
+        if kind == 'item':
+            it, dx, dy = pl
+            emit_item(sh, it, dx, dy)
+            if it['type'] == 's':
+                sh.finish(color=fill, fill=None, width=it['width'], closePath=it.get('closePath', False))
+            else:
+                sh.finish(fill=fill, color=None, even_odd=bool(it.get('even_odd')), closePath=it.get('closePath', True))
+        else:
+            txt, w, size, x0, base = pl
+            T.draw(sh, txt, w, size, x0, base)
+            sh.finish(fill=fill, color=None, even_odd=False)
+        sh.commit()
+
+def new_page(doc):
+    p = doc.new_page(width=270, height=162)
+    return p
+
+def boxes(p):
+    p.set_trimbox(fitz.Rect(9, 9, 261, 153)); p.set_bleedbox(fitz.Rect(0, 0, 270, 162))
+
+def preview(ops, fn, bg=None):
+    d = fitz.open(); p = new_page(d)
+    paint(p, ops, lambda c: c)
+    boxes(p); d.save(fn, deflate=True)
+
+def plate(ops, ink, fn, tint=None):
+    """K100 separation: this ink black (or tint grey), every other painted element white (knockout)."""
+    d = fitz.open(); p = new_page(d)
+    def cof(c):
+        nm = INKS[c]
+        if nm == ink: return (0, 0, 0, 1)
+        if ink == 'PMS-2995U' and nm == 'PMS-2995U@30': return (0, 0, 0, 0.30)
+        return (0, 0, 0, 0)
+    paint(p, ops, cof)
+    boxes(p); d.save(fn, deflate=True)
+
+def deboss(fn):
+    d = fitz.open(); p = new_page(d)
+    for i in (0, 1, 2, 3):
+        sh = p.new_shape(); emit_item(sh, FRONT[i])
+        sh.finish(fill=(0, 0, 0, 1), color=None, even_odd=bool(FRONT[i].get('even_odd')), closePath=True); sh.commit()
+    boxes(p); d.save(fn, deflate=True)
+
+if __name__ == '__main__':
+    import os; os.makedirs('out', exist_ok=True); os.makedirs('build', exist_ok=True)
+    files = []
+    for person in PEOPLE:
+        ops = front_ops(person)
+        preview(ops, f'build/{person}_front_preview.pdf')
+        for seq, ink in enumerate(['PMS-302U', 'PMS-3145U', 'PMS-2995U', 'PMS-1585U'], 1):
+            fn = f'out/{ON}_{person}_FRONT_{seq}-{ink}-K100_v01.pdf'; plate(ops, ink, fn); files.append(fn)
+    fn = f'out/{ON}_ALL_FRONT_5-DEBOSS-REG-K100_v01.pdf'; deboss(fn); files.append(fn)
+    bops = back_ops(); preview(bops, 'build/back_preview.pdf')
+    for seq, ink in enumerate(['PMS-302U', 'PMS-2995U', 'PMS-1585U'], 1):
+        fn = f'out/{ON}_ALL_BACK_{seq}-{ink}-K100_v01.pdf'; plate(bops, ink, fn); files.append(fn)
+    json.dump(files, open('build/files.json', 'w'), indent=1)
+    print('\n'.join(files))

@@ -1,0 +1,16 @@
+
+- 2026-10-03 ~03:25 UTC: checked live. AGENT-CONSOLE-1/1b **are published**: the console sits in the admin shell, and the tabs, tiles and settings all render. `worker_url` still points at the `-dev.lovable.app` host.
+- 2026-10-03 ~03:30 UTC: **AGENT-CONSOLE-2 sent** (`umsg_01m3zw926vehbvq7k6rsf7qqba`, wait=false). Prompt: `claude/admin-ui/agent-console/lovable-prompt-02-agent-console-connect.md`. It covers:
+  - `worker_url` → production
+  - agent upload tickets (`agent_upload_ticket()` + `agent-upload` edge function), so files can be attached with no browser
+  - `quote.send` resend at parity with the drawer, as one shared code path
+  - drawer summary shows the discount
+  - `quote.set_discount` through the policy engine
+  - links from the dashboard, the bell, and the quote/order pages (Agent chip, Agent activity card, Needs-you banner)
+  - an in-console "How this works" sheet
+  - role gating
+  - Build only, no publish.
+- Note: on QR-2026-1027 the $410 discount (20.5%, over the 15% cap) was written straight to the DB on Austin's explicit instruction, bypassing the policy engine. `quote.set_discount` fixes that path.
+- Still open:
+  - The run ledger (step 9) needs Austin's OK to edit the two scheduled tasks.
+  - Once AGENT-CONSOLE-2 is published, switch the Quote Autopilot playbook from driving the browser to `quote.send` + upload tickets.

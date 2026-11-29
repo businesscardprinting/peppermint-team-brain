@@ -1,0 +1,7 @@
+# STUB: moved to Google Drive (housekeeper, 12 Oct 2026 00:46 UTC run). This is not JSON; restore the file before parsing.
+
+**Drive:** `studio-v3__recipe-lab__briefs-lab.json`, id `1yx88NcnFbkuKazmMyRXQmfVcSYQ2wawZ`, folder "05 data files" (1-4a1g-J_41k4iRkII3T9W2DxOS6OMOOI). 5,044 bytes, md5-verified.
+
+**What it was:** the 12 frozen Recipe Lab briefs (wedding, candle box, hang tag, metal NFC, letterpress arch card, wine-bar duplex, bakery seal, mailer, law folder, menu, coaster, drone card), each with product, brief, chips and facts. Fixture for Lab generations; Gen 2 never ran after the 5 Oct rollback to Studio V1. The live taste-loop test bench uses `claude/studio-v3/test-bench/briefs.json` (untouched), not this file.
+
+**Restore:** Google Drive `download_file_content` with the id above (base64), decode, `project_write` back to this path. Row: `claude/housekeeping/index-2026-10-12.md` (Run 00:46).

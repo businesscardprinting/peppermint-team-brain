@@ -1,0 +1,281 @@
+# PP-2026-1068 StuBL build bundle (run 351 fork P2). Three files below: p2lib.py, trace68.py, b1068.py.
+# Fonts: @fontsource montserrat 600/700 + lato 400/700/400-italic woff2 from cdn.jsdelivr.net -> ttf (fontTools+brotli) in /tmp/p2/fonts.
+# Inputs: quote attachments of QR-2026-1886 in /tmp/p2/in (01 logo PNG, 07 Bag_Print skyline). Add a name to PEOPLE and run: python3 b1068.py TRICIA
+
+######## FILE: p2lib.py ########
+import io, math
+from fontTools.ttLib import TTFont
+from fontTools.pens.basePen import BasePen
+from reportlab.pdfgen import canvas as rcanvas
+from reportlab.lib.utils import ImageReader
+
+class Rec(BasePen):
+    def __init__(self, gs, tf):
+        super().__init__(gs); self.ops=[]; self.tf=tf
+    def _p(self,p): return self.tf(p)
+    def _moveTo(self,p): self.ops.append(('M',self._p(p)))
+    def _lineTo(self,p): self.ops.append(('L',self._p(p)))
+    def _curveToOne(self,a,b,c): self.ops.append(('C',self._p(a),self._p(b),self._p(c)))
+    def _closePath(self): self.ops.append(('Z',))
+    def _endPath(self): self.ops.append(('Z',))
+
+_fonts={}
+def font(fn):
+    if fn not in _fonts:
+        f=TTFont(fn); _fonts[fn]=(f,f.getGlyphSet(),f['cmap'].getBestCmap(),f['hmtx'],f['head'].unitsPerEm, f)
+    return _fonts[fn]
+
+def text_width(fn,txt,size,tracking=0.0):
+    f,gs,cm,hm,upm,_=font(fn)
+    w=0
+    for i,ch in enumerate(txt):
+        g=cm.get(ord(ch)); w+=hm[g][0]*size/upm
+        if i<len(txt)-1: w+=tracking
+    # kerning ignored
+    return w
+
+def text_ops(fn,txt,size,x,y,align='l',tracking=0.0):
+    f,gs,cm,hm,upm,_=font(fn)
+    tw=text_width(fn,txt,size,tracking)
+    if align=='c': x-=tw/2
+    elif align=='r': x-=tw
+    ops=[]; cx=x
+    for ch in txt:
+        g=cm.get(ord(ch)); s=size/upm
+        tf=(lambda ox: (lambda p: (ox+p[0]*s, y-p[1]*s)))(cx)
+        pen=Rec(gs,tf); gs[g].draw(pen); ops+=pen.ops
+        cx+=hm[g][0]*s+tracking
+    return ops, tw
+
+def rect_ops(x,y,w,h):
+    return [('M',(x,y)),('L',(x+w,y)),('L',(x+w,y+h)),('L',(x,y+h)),('Z',)]
+def rrect_ops(x,y,w,h,r):
+    k=0.5523*r
+    return [('M',(x+r,y)),('L',(x+w-r,y)),('C',(x+w-r+k,y),(x+w,y+r-k),(x+w,y+r)),('L',(x+w,y+h-r)),
+            ('C',(x+w,y+h-r+k),(x+w-r+k,y+h),(x+w-r,y+h)),('L',(x+r,y+h)),('C',(x+r-k,y+h),(x,y+h-r+k),(x,y+h-r)),
+            ('L',(x,y+r)),('C',(x,y+r-k),(x+r-k,y),(x+r,y)),('Z',)]
+def circle_ops(cx,cy,r,ccw=False):
+    k=0.5523*r
+    pts=[((cx+r,cy),(cx+r,cy+k),(cx+k,cy+r),(cx,cy+r)),((cx,cy+r),(cx-k,cy+r),(cx-r,cy+k),(cx-r,cy)),
+         ((cx-r,cy),(cx-r,cy-k),(cx-k,cy-r),(cx,cy-r)),((cx,cy-r),(cx+k,cy-r),(cx+r,cy-k),(cx+r,cy))]
+    if ccw:
+        pts=[(d,c,b,a) for (a,b,c,d) in reversed(pts)]
+    ops=[('M',pts[0][0])]
+    for a,b,c,d in pts: ops.append(('C',b,c,d))
+    ops.append(('Z',)); return ops
+def poly_ops(pts):
+    return [('M',pts[0])]+[('L',p) for p in pts[1:]]+[('Z',)]
+
+def cmyk2rgb(c,m,y,k):
+    return tuple(round(255*(1-c)*(1-k)) for c in (c,m,y))
+
+class Doc:
+    def __init__(self,tw,th,bleed=4.5):
+        self.tw,self.th,self.b=tw,th,bleed; self.W=tw+2*bleed; self.H=th+2*bleed; self.items=[]
+    def T(self,x,y): return (x+self.b,y+self.b)   # trim coords -> page coords (y down)
+    def add(self,layer,ops,fill=None,stroke=None,lw=None,eo=False,trim=True):
+        if trim: ops=[(o[0],)+tuple(self.T(*p) for p in o[1:]) for o in ops]
+        self.items.append(dict(kind='path',layer=layer,ops=ops,fill=fill,stroke=stroke,lw=lw,eo=eo))
+    def text(self,layer,fn,txt,size,x,y,align='l',tracking=0.0,fill=(0,0,0,1)):
+        ops,tw=text_ops(fn,txt,size,x,y,align,tracking); self.add(layer,ops,fill=fill); return tw
+    def image(self,layer,pil_cmyk,x,y,w,h,trim=True):
+        if trim: x,y=self.T(x,y)
+        self.items.append(dict(kind='img',layer=layer,img=pil_cmyk,x=x,y=y,w=w,h=h))
+    def layers(self): 
+        out=[]
+        for it in self.items:
+            if it['layer'] not in out: out.append(it['layer'])
+        return out
+    def pdf(self,fn,layers,mask=False,title='',knock=None):
+        c=rcanvas.Canvas(fn,pagesize=(self.W,self.H)); c.setTitle(title); c.setAuthor('Peppermint Prepress')
+        H=self.H
+        for it in self.items:
+            if it['layer'] not in layers: continue
+            if it['kind']=='img':
+                if mask: continue
+                bio=io.BytesIO(); it['img'].save(bio,'JPEG',quality=95); bio.seek(0)
+                c.drawImage(ImageReader(bio),it['x'],H-it['y']-it['h'],it['w'],it['h']); continue
+            p=c.beginPath()
+            for o in it['ops']:
+                if o[0]=='M': p.moveTo(o[1][0],H-o[1][1])
+                elif o[0]=='L': p.lineTo(o[1][0],H-o[1][1])
+                elif o[0]=='C': p.curveTo(o[1][0],H-o[1][1],o[2][0],H-o[2][1],o[3][0],H-o[3][1])
+                else: p.close()
+            col=(0,0,0,1) if mask else None
+            if it['fill'] is not None: c.setFillColorCMYK(*(col or it['fill']))
+            if it['stroke'] is not None: c.setStrokeColorCMYK(*(col or it['stroke'])); c.setLineWidth(it['lw'])
+            c.drawPath(p,fill=1 if it['fill'] is not None else 0,stroke=1 if it['stroke'] is not None else 0,fillMode=0 if it['eo'] else 1)
+        c.showPage(); c.save()
+        # boxes
+        import pikepdf
+        pd=pikepdf.open(fn,allow_overwriting_input=True); pg=pd.pages[0]
+        if '/Font' in pg.Resources: del pg.Resources['/Font']
+        import re as _re
+        cs=pg.Contents.read_bytes() if not isinstance(pg.Contents,pikepdf.Array) else b''.join(x.read_bytes() for x in pg.Contents)
+        cs=_re.sub(rb'BT\s.*?ET\s*',b'',cs,flags=_re.S); pg.Contents=pd.make_stream(cs)
+        b=self.b; pg.TrimBox=[b,b,self.W-b,self.H-b]; pg.BleedBox=[0,0,self.W,self.H]; pg.ArtBox=[b,b,self.W-b,self.H-b]
+        pd.save(fn)
+    def svg(self,fn,preview=None,bg=None):
+        out=[f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{self.W}pt" height="{self.H}pt" viewBox="0 0 {self.W} {self.H}">']
+        if bg: out.append(f'<rect width="{self.W}" height="{self.H}" fill="{bg}"/>')
+        import base64
+        for L in self.layers():
+            out.append(f'<g id="{L}" inkscape:label="{L}" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape">')
+            for it in self.items:
+                if it['layer']!=L: continue
+                if it['kind']=='img':
+                    bio=io.BytesIO(); it['img'].convert('RGB').save(bio,'JPEG',quality=88)
+                    out.append(f'<image x="{it["x"]:.3f}" y="{it["y"]:.3f}" width="{it["w"]:.3f}" height="{it["h"]:.3f}" xlink:href="data:image/jpeg;base64,{base64.b64encode(bio.getvalue()).decode()}"/>'); continue
+                d=[]
+                for o in it['ops']:
+                    if o[0]=='Z': d.append('Z')
+                    else: d.append(o[0]+' '.join('%.3f %.3f'%p for p in o[1:]))
+                pc=(preview or {}).get(L)
+                fill='none'; stroke='none'; extra=''
+                if it['fill'] is not None: fill=pc or 'rgb(%d,%d,%d)'%cmyk2rgb(*it['fill'])
+                if it['stroke'] is not None: stroke=pc or 'rgb(%d,%d,%d)'%cmyk2rgb(*it['stroke']); extra=f' stroke-width="{it["lw"]}"'
+                fr=' fill-rule="evenodd"' if it['eo'] else ''
+                out.append(f'<path d="{"".join(d)}" fill="{fill}" stroke="{stroke}"{extra}{fr}/>')
+            out.append('</g>')
+        out.append('</svg>'); open(fn,'w').write('\n'.join(out))
+
+######## FILE: trace68.py ########
+import numpy as np, cv2, json
+from PIL import Image
+im=Image.open('/tmp/p2/in/01_1794051408468-StuBL_Logo_Trimmedv2__1_.PNG').convert('RGBA')
+a=np.asarray(im).astype(np.float32); rgb=a[...,:3]; al=a[...,3:]/255
+comp=rgb*al+255*(1-al)
+UP=4
+big=cv2.resize(comp,None,fx=UP,fy=UP,interpolation=cv2.INTER_CUBIC)
+G=np.array([0x39,0xB4,0x4A],np.float32); N=np.array([0x10,0x24,0x77],np.float32); W=np.array([255,255,255],np.float32)
+def dist(c): return np.linalg.norm(big-c,axis=2)
+dg,dn,dw=dist(G),dist(N),dist(W)
+# coverage of ink vs white along the boundary: use soft mattes
+ink=np.minimum(dg,dn)
+mg=((dg<dn)&(dg<dw)).astype(np.uint8)*255
+mn=((dn<dg)&(dn<dw)).astype(np.uint8)*255
+for nm,m in (('g',mg),('n',mn)):
+    m=cv2.morphologyEx(m,cv2.MORPH_OPEN,np.ones((3,3),np.uint8))
+    m=cv2.GaussianBlur(m,(0,0),1.2); m=(m>127).astype(np.uint8)*255
+    cv2.imwrite(f'/tmp/p2/w68/m_{nm}.png',m)
+H,Wd=mg.shape
+out={'w':Wd,'h':H,'paths':{}}
+for nm in ('g','n'):
+    m=cv2.imread(f'/tmp/p2/w68/m_{nm}.png',0)
+    cs,hier=cv2.findContours(m,cv2.RETR_CCOMP,cv2.CHAIN_APPROX_NONE)
+    polys=[]
+    for c in cs:
+        if cv2.contourArea(c)<40: continue
+        p=cv2.approxPolyDP(c,1.0,True).reshape(-1,2).tolist(); polys.append(p)
+    out['paths'][nm]=polys; print(nm,len(polys),'contours', sum(len(p) for p in polys),'pts')
+json.dump(out,open('/tmp/p2/w68/logo_trace.json','w'))
+# fidelity: rasterize polys back and compare to source masks at 1x
+for nm,src in (('g',mg),('n',mn)):
+    r=np.zeros((H,Wd),np.uint8)
+    cv2.fillPoly(r,[np.array(p,np.int32) for p in out['paths'][nm]],255)  # even-odd-ish via fillPoly (non-zero for nested? check)
+    r2=np.zeros((H,Wd),np.uint8)
+    for p in out['paths'][nm]: 
+        t=np.zeros_like(r2); cv2.fillPoly(t,[np.array(p,np.int32)],255); r2^=t
+    inter=((r2>0)&(src>0)).sum(); uni=((r2>0)|(src>0)).sum(); print(nm,'IoU',round(inter/uni,4))
+
+######## FILE: b1068.py ########
+import sys, json; sys.path.insert(0,'/tmp/p2/b')
+from p2lib import *
+from PIL import Image, ImageCms
+import qrcode, numpy as np
+FD='/tmp/p2/fonts/'
+MB=FD+'montserrat-latin-700-normal.ttf'; MS=FD+'montserrat-latin-600-normal.ttf'
+LR=FD+'lato-latin-400-normal.ttf'; LB=FD+'lato-latin-700-normal.ttf'; LI=FD+'lato-latin-400-italic.ttf'
+NAVY=(1,0.9,0,0.25); GREEN=(0.75,0,0.92,0); K=(0,0,0,1)
+O='/tmp/p2/out1068/PP-2026-1068_'
+V=sys.argv[1] if len(sys.argv)>1 else 'SHANE'
+PEOPLE={'SHANE':('Shane Drennan, PhD','Co-Founder','shanedrennan@studentbusinesslink.com')}
+TW,TH=252,144
+T=json.load(open('/tmp/p2/w68/logo_trace.json'))
+def logo_ops(x,y,width,only_s=False):
+    s=width/T['w']; res={}
+    for nm in ('g','n'):
+        ops=[]
+        for p in T['paths'][nm]:
+            xs=[q[0] for q in p]
+            if only_s and min(xs)>170*4: continue
+            ops+=poly_ops([(x+q[0]*s,y+q[1]*s) for q in p])
+        res[nm]=ops
+    return res, T['h']*s
+def s_bbox():
+    xs=[];ys=[]
+    for nm in ('g','n'):
+        for p in T['paths'][nm]:
+            if min(q[0] for q in p)>170*4: continue
+            xs+=[q[0] for q in p]; ys+=[q[1] for q in p]
+    return min(xs),min(ys),max(xs),max(ys)
+def qr_ops(data,x,y,size):
+    q=qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M,border=0); q.add_data(data); q.make(fit=True)
+    M=q.get_matrix(); n=len(M); m=size/n; ops=[]
+    for r in range(n):
+        c=0
+        while c<n:
+            if M[r][c]:
+                s0=c
+                while c<n and M[r][c]: c+=1
+                ops+=rect_ops(x+s0*m,y+r*m,(c-s0)*m,m)
+            else: c+=1
+    return ops,n,m
+R=9.0  # 1/8 in corner radius
+cut=rrect_ops(0,0,TW,TH,R)
+# ---------------- FRONT
+F=Doc(TW,TH)
+LW=104; lx=17; ly=62
+lo,lh=logo_ops(lx,ly,LW)
+F.add('FRONT_1-CMYK',lo['g'],fill=GREEN,eo=True); F.add('FRONT_1-CMYK',lo['n'],fill=NAVY,eo=True)
+F.add('FRONT_2-RAISED-UV-K100',lo['g']+lo['n'],fill=K,eo=False)
+uw=text_width(MS,'studentbusinesslink.com',8.0)
+us=8.0*LW/uw
+F.text('FRONT_1-CMYK',MS,'studentbusinesslink.com',us,lx,ly+lh+us*0.95,fill=NAVY)
+name,title,email=PEOPLE[V]
+rx=128; ry=44
+F.text('FRONT_1-CMYK',MB,name,7.8,rx,ry,fill=NAVY)
+F.text('FRONT_1-CMYK',LR,title,6.8,rx,ry+9.2,fill=GREEN)
+ew=F.text('FRONT_1-CMYK',LR,email,6.2,rx,ry+19.6,fill=NAVY)
+F.text('FRONT_1-CMYK',LR,'Denver, Colorado',6.2,rx,ry+27.8,fill=NAVY)
+print('front: logo h',round(lh,1),'url size',round(us,2),'email right edge',round(rx+ew,1),'safe',TW-8.5)
+F.add('CUT',cut,stroke=K,lw=0.25)
+# ---------------- BACK
+B=Doc(TW,TH)
+src=Image.open('/tmp/p2/in/07_1794051415450-Bag_Print_1_1_.png').convert('RGB')
+a=np.asarray(src).astype(np.float32).copy(); a[0:378,0:800]=255
+mn=a.min(axis=2); t=np.clip((mn-226)/(246-226),0,1)[...,None]   # paper-white haze -> pure white, smooth ramp
+a=a*(1-t)+255*t; src=Image.fromarray(a.clip(0,255).astype(np.uint8))
+crop=src.crop((0,333,2000,1047))
+iw=TW+9; ih=iw*crop.height/crop.width
+prof_s=ImageCms.ImageCmsProfile(ImageCms.createProfile('sRGB')); prof_d=ImageCms.ImageCmsProfile('/usr/share/texlive/texmf-dist/tex/generic/colorprofiles/FOGRA39L_coated.icc')
+cm=ImageCms.profileToProfile(crop,prof_s,prof_d,renderingIntent=1,outputMode='CMYK')
+B.image('BACK_1-CMYK',cm,0,(TH+9)-ih,iw,ih,trim=False)
+B.preview_rgb=crop
+print('skyline: top y(trim)',round((TH+9)-ih-4.5,1),'ppi',round(crop.width/(iw/72)))
+# QR top right
+qs=34; qx=TW-10.5-qs; qy=10.5
+ops,n,m=qr_ops('https://www.studentbusinesslink.com',qx,qy,qs); B.add('BACK_1-CMYK',ops,fill=NAVY)
+tx=qx-5; y=qy+6.2; lines=[('Post a Gig.',LB,6.6),('Scale Your Project.',LB,6.6),('(for Businesses)',LI,6.0),('Get Experience.',LB,6.6),('Build Your Portfolio.',LB,6.6),('(for Students)',LI,6.0)]
+mw=0
+for i,(t,f,sz) in enumerate(lines):
+    w=B.text('BACK_1-CMYK',f,t,sz,tx,y,'r',fill=NAVY); mw=max(mw,w)
+    y+= (8.6 if i in (2,) else 7.6)
+print('back text block x',round(tx-mw,1),'..',round(tx,1),'bottom baseline',round(y-7.6,1),'qr modules',n,'module mm',round(m/72*25.4,3))
+# S icon
+x0,y0,x1,y1=s_bbox(); SH=34; sc=SH/(y1-y0); SW=(x1-x0)*sc
+sx=96-SW/2; sy=60
+lo2,_=logo_ops(sx-x0*sc,sy-y0*sc,T['w']*sc,only_s=True)
+B.add('BACK_1-CMYK',lo2['g'],fill=GREEN,eo=True); B.add('BACK_1-CMYK',lo2['n'],fill=NAVY,eo=True)
+B.add('BACK_2-RAISED-UV-K100',lo2['g']+lo2['n'],fill=K)
+print('S icon',round(sx,1),round(sy,1),round(SW,1),SH)
+B.add('CUT',cut,stroke=K,lw=0.25)
+tag=V
+for side,D in (('FRONT',F),('BACK',B)):
+    for L in D.layers():
+        if L=='CUT': continue
+        mask='RAISED' in L
+        suf=f'_{tag}' if side=='FRONT' else ''
+        D.pdf(O+f'{L}{suf}_v01.pdf',[L],mask=mask,title=f'PP-2026-1068 {L}{suf} v01')
+    D.svg(O+f'{side}_master{suf}_v01.svg',bg='#FFFFFF')
+F.pdf(O+'CUT-R3.18_v01.pdf',['CUT'],mask=True,title='PP-2026-1068 CUT 3.5 x 2 in, 1/8 in (3.18 mm) round corners')

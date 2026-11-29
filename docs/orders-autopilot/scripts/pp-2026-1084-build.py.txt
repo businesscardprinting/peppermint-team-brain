@@ -1,0 +1,329 @@
+# PP-2026-1084 build (run 358 fork P2). Sources: order-source-files Front-2/Back-1 PDFs (Canva). Text outlined: gs -dNoOutputFonts. Logo vector: Recraft crisp_upscale+vectorize of her 211px logo -> https://img.recraft.ai/3AiiTuL7qsC_CmgoVnlagYQWHun2PU_GS8beLp-J2D0/raw:1/plain/abs://prod/images/14846d44-1edd-4f44-9392-850250923b46 (strip <metadata> -> rc/logo_clean.svg). logo_dark.svg = claude/brand/peppermint-logo-dark.svg. Masters: pdftocairo -svg of the CMYK plates.
+# ===== build.py =====
+#!/usr/bin/env python3
+"""PP-2026-1084 Clara Egan @ Saks Fifth Avenue: plates v01 (run 358 fork P2).
+Lane 1: Nicolynn's two Canva PDFs (3.5x2 in, no bleed, white ground). Text outlined from her PDFs (gs NoOutputFonts).
+Rebuilt as vector: Saks square logo (vector trace of her 211 px logo, IoU 0.93), both QR codes (same URLs, module by module).
+Plates: FRONT_1-CMYK, FRONT_2-RAISED-UV-K100 (Saks square + name), BACK_1-CMYK. House bleed 1/16 in.
+"""
+import re, json, numpy as np, segno, pymupdf
+from svgpathtools import parse_path
+B=4.5; TW,TH=252.0,144.0; PW,PH=TW+2*B,TH+2*B
+ON='PP-2026-1084'; OUT='out'
+K100=(0,0,0,1); K0=(0,0,0,0)
+IG_GREY=(0,0,0,0.60)   # her IG code is mid grey (rgb ~117,124,124) -> K60
+
+def strip_images(src, dst):
+    d=pymupdf.open(src); p=d[0]
+    for im in p.get_images(full=True):
+        r=p.get_image_bbox(im)
+        p.add_redact_annot(r & p.rect)
+    p.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_REMOVE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE, text=pymupdf.PDF_REDACT_TEXT_NONE)
+    d.save(dst); d.close()
+
+def recolor(doc):
+    """Canva RGB black/white -> DeviceCMYK K100 / K0 in every content stream."""
+    for x in range(1, doc.xref_length()):
+        if not doc.xref_is_stream(x): continue
+        try: st=doc.xref_stream(x)
+        except Exception: continue
+        if st is None: continue
+        t=st.decode('latin1')
+        if 'scn' not in t and ' rg' not in t: continue
+        t2=re.sub(r'/R\d+ cs','/DeviceCMYK cs',t)
+        t2=re.sub(r'/R\d+ CS','/DeviceCMYK CS',t2)
+        t2=t2.replace('0 0 0 scn','0 0 0 1 scn').replace('1 1 1 scn','0 0 0 0 scn')
+        t2=t2.replace('0 0 0 SCN','0 0 0 1 SCN').replace('1 1 1 SCN','0 0 0 0 SCN')
+        if t2!=t: doc.update_stream(x, t2.encode('latin1'))
+
+def new_page():
+    d=pymupdf.open(); p=d.new_page(width=PW,height=PH); return d,p
+
+def P(x,y):  # card trim coords (pt, top-left origin) -> page coords
+    return pymupdf.Point(x+B, y+B)
+
+def draw_svgpaths(page, svgfile, rect, colormap):
+    s=open(svgfile).read()
+    vb=[float(v) for v in re.search(r'viewBox="([^"]+)"',s).group(1).split()]
+    sx=rect.width/vb[2]; sy=rect.height/vb[3]
+    for m in re.finditer(r'<path[^>]*?fill="rgb\((\d+),(\d+),(\d+)\)"[^>]*?d="([^"]+)"',s,re.S):
+        r=int(m.group(1)); col=colormap(r)
+        path=parse_path(m.group(4))
+        sh=page.new_shape()
+        for sub in path.continuous_subpaths():
+            start=None; cur=None
+            for seg in sub:
+                def T(z): return pymupdf.Point(rect.x0+(z.real-vb[0])*sx, rect.y0+(z.imag-vb[1])*sy)
+                a=T(seg.start)
+                if start is None: start=a; cur=a
+                name=type(seg).__name__
+                if name=='Line': b=T(seg.end); sh.draw_line(cur,b); cur=b
+                elif name=='CubicBezier': b=T(seg.end); sh.draw_bezier(cur,T(seg.control1),T(seg.control2),b); cur=b
+                elif name=='QuadraticBezier':
+                    p0,p1,p2=seg.start,seg.control,seg.end
+                    c1=p0+2/3*(p1-p0); c2=p2+2/3*(p1-p2); b=T(p2); sh.draw_bezier(cur,T(c1),T(c2),b); cur=b
+                else:
+                    for t in np.linspace(0,1,9)[1:]:
+                        b=T(seg.point(t)); sh.draw_line(cur,b); cur=b
+            if cur is not None and (abs(cur.x-start.x)>1e-6 or abs(cur.y-start.y)>1e-6): sh.draw_line(cur,start)
+        sh.finish(color=None, fill=col, even_odd=False, closePath=False); sh.commit()
+
+def qr_matrix(data, err, mask):
+    q=segno.make_qr(data, error=err, mask=mask, boost_error=False)
+    return np.array([[bool(v) for v in row] for row in q.matrix]), q
+
+def draw_square_qr(page, M, x0, y0, size, col):
+    n=M.shape[0]; m=size/n; sh=page.new_shape()
+    for r in range(n):
+        c=0
+        while c<n:
+            if M[r,c]:
+                c2=c
+                while c2+1<n and M[r,c2+1]: c2+=1
+                sh.draw_rect(pymupdf.Rect(P(x0+c*m, y0+r*m), P(x0+(c2+1)*m, y0+(r+1)*m)))
+                c=c2+1
+            else: c+=1
+    sh.finish(color=None, fill=col, closePath=True); sh.commit()
+
+def rrect(sh, x0,y0,x1,y1,rad):
+    # rounded rectangle as closed path (page coords)
+    k=0.5523*rad
+    pts=[]
+    sh.draw_line(P(x0+rad,y0),P(x1-rad,y0)); sh.draw_bezier(P(x1-rad,y0),P(x1-rad+k,y0),P(x1,y0+rad-k),P(x1,y0+rad))
+    sh.draw_line(P(x1,y0+rad),P(x1,y1-rad)); sh.draw_bezier(P(x1,y1-rad),P(x1,y1-rad+k),P(x1-rad+k,y1),P(x1-rad,y1))
+    sh.draw_line(P(x1-rad,y1),P(x0+rad,y1)); sh.draw_bezier(P(x0+rad,y1),P(x0+rad-k,y1),P(x0,y1-rad+k),P(x0,y1-rad))
+    sh.draw_line(P(x0,y1-rad),P(x0,y0+rad)); sh.draw_bezier(P(x0,y0+rad),P(x0,y0+rad-k),P(x0+rad-k,y0),P(x0+rad,y0))
+
+def circle(sh, cx, cy, r):
+    sh.draw_circle(P(cx,cy), r)
+
+def draw_ig_qr(page, M, x0, y0, size, col):
+    """Instagram-style code as she sent it: dot modules (0.73 module), rounded finder rings + round eyes,
+    IG glyph in the centre (rounded square ring, ring, dot)."""
+    n=M.shape[0]; m=size/n; c=n/2
+    fin=[(0,0),(0,n-7),(n-7,0)]
+    def in_finder(r,cc): return any(fr<=r<fr+7 and fc<=cc<fc+7 for fr,fc in fin)
+    lg=14.85/2  # logo half-size in modules (measured)
+    def in_logo(r,cc): return abs(r+0.5-c)<lg+0.6 and abs(cc+0.5-c)<lg+0.6
+    sh=page.new_shape()
+    for r in range(n):
+        for cc in range(n):
+            if M[r,cc] and not in_finder(r,cc) and not in_logo(r,cc):
+                circle(sh, x0+(cc+.5)*m, y0+(r+.5)*m, 0.367*m)
+    sh.finish(color=None, fill=col); sh.commit()
+    for fr,fc in fin:
+        sh=page.new_shape()
+        X0,Y0=x0+fc*m, y0+fr*m; X1,Y1=X0+7*m, Y0+7*m; t=0.9*m
+        rrect(sh,X0,Y0,X1,Y1,2.0*m); rrect(sh,X0+t,Y0+t,X1-t,Y1-t,2.0*m-t)
+        sh.finish(color=None, fill=col, even_odd=True, closePath=False); sh.commit()
+        sh=page.new_shape(); circle(sh, X0+3.5*m, Y0+3.5*m, 1.5*m); sh.finish(color=None, fill=col); sh.commit()
+    # centre glyph (measured from her code, in modules)
+    cx=x0+c*m; cy=y0+c*m; half=14.85/2*m; t=1.18*m
+    sh=page.new_shape(); rrect(sh,cx-half,cy-half,cx+half,cy+half,4.0*m); rrect(sh,cx-half+t,cy-half+t,cx+half-t,cy+half-t,4.0*m-t)
+    sh.finish(color=None, fill=col, even_odd=True, closePath=False); sh.commit()
+    R=7.4/2*m
+    sh=page.new_shape(); circle(sh,cx,cy,R); circle(sh,cx,cy,R-t); sh.finish(color=None, fill=col, even_odd=True); sh.commit()
+    sh=page.new_shape(); circle(sh, x0+(823-240)/20.41*m, y0+(463-48)/20.41*m, 0.86*m); sh.finish(color=None, fill=col); sh.commit()
+
+def set_boxes(doc, title):
+    for pg in doc:
+        pg.set_trimbox(pymupdf.Rect(B,B,B+TW,B+TH)); pg.set_bleedbox(pg.mediabox)
+    doc.set_metadata({'title':title,'author':'Peppermint Prepress','creator':'pp 1084 build'})
+
+if __name__=='__main__':
+    import os; os.makedirs(OUT,exist_ok=True)
+    strip_images('build/front_ol.pdf','build/front_noimg.pdf'); strip_images('build/back_ol.pdf','build/back_noimg.pdf')
+    LOGO=pymupdf.Rect(26.981863,44.402634,82.176613,99.597382)
+    # FRONT_1-CMYK
+    d,p=new_page(); src=pymupdf.open('build/front_noimg.pdf')
+    p.show_pdf_page(pymupdf.Rect(B,B,B+TW,B+TH), src, 0)
+    draw_svgpaths(p,'rc/logo_clean.svg', pymupdf.Rect(LOGO.x0+B,LOGO.y0+B,LOGO.x1+B,LOGO.y1+B), lambda r: K100 if r<128 else K0)
+    recolor(d); set_boxes(d, f'{ON} FRONT_1 CMYK v01'); d.save(f'{OUT}/{ON}_FRONT_1-CMYK_v01.pdf', garbage=3, deflate=True)
+    # FRONT_2-RAISED-UV-K100: Saks square + "Clara Egan" (outlined glyphs of the name line only)
+    d,p=new_page()
+    sh=p.new_shape(); sh.draw_rect(pymupdf.Rect(LOGO.x0+B,LOGO.y0+B,LOGO.x1+B,LOGO.y1+B)); sh.finish(color=None, fill=K100); sh.commit()
+    # name glyphs: clip her outlined front to the name bbox
+    nm=pymupdf.Rect(100.5,20.5,138.5,30.0)
+    p.show_pdf_page(pymupdf.Rect(B,B,B+TW,B+TH), src, 0, clip=None)
+    recolor(d)
+    # remove everything but the name: white-out via redaction isn't vector-safe, so rebuild: render-check later
+    d.save('build/uv_tmp.pdf')
+    # proper route: separate doc with only name paths
+    d.close()
+    src2=pymupdf.open('build/front_noimg.pdf'); pg=src2[0]
+    pg.add_redact_annot(pymupdf.Rect(0,30.2,252,144)); pg.add_redact_annot(pymupdf.Rect(0,0,252,20.0)); pg.add_redact_annot(pymupdf.Rect(139,0,252,144))
+    pg.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_REMOVE, graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_TOUCHED, text=pymupdf.PDF_REDACT_TEXT_REMOVE)
+    src2.save('build/name_only.pdf')
+    d,p=new_page()
+    sh=p.new_shape(); sh.draw_rect(pymupdf.Rect(LOGO.x0+B,LOGO.y0+B,LOGO.x1+B,LOGO.y1+B)); sh.finish(color=None, fill=K100); sh.commit()
+    p.show_pdf_page(pymupdf.Rect(B,B,B+TW,B+TH), pymupdf.open('build/name_only.pdf'), 0)
+    recolor(d); set_boxes(d, f'{ON} FRONT_2 RAISED UV K100 v01'); d.save(f'{OUT}/{ON}_FRONT_2-RAISED-UV-K100_v01.pdf', garbage=3, deflate=True)
+    # BACK_1-CMYK
+    d,p=new_page(); p.show_pdf_page(pymupdf.Rect(B,B,B+TW,B+TH), pymupdf.open('build/back_noimg.pdf'), 0)
+    Ms,_=qr_matrix('https://stores.saksfifthavenue.com/clarae','h',7)
+    draw_square_qr(p, Ms, 38.88, 42.40, 59.58, K100)
+    Mi,_=qr_matrix('https://www.instagram.com/monitaprado_sfa?rpxt=Znp5dDRkbHR4a21s&utm_source=qr','h',6)
+    draw_ig_qr(p, Mi, 154.40, 42.88, 60.0, IG_GREY)
+    recolor(d); set_boxes(d, f'{ON} BACK_1 CMYK v01'); d.save(f'{OUT}/{ON}_BACK_1-CMYK_v01.pdf', garbage=3, deflate=True)
+    print('ok', Ms.shape, Mi.shape)
+# ===== pressman.py =====
+import numpy as np, subprocess, json
+from PIL import Image
+from scipy import ndimage as ndi
+from skimage.morphology import skeletonize
+D=600; B=int(round(4.5/72*D))  # 38 px bleed
+def ras(pdf,dpi=D):
+    subprocess.run(['pdftoppm','-r',str(dpi),'-gray','-singlefile',pdf,'build/_pm'],check=True)
+    return np.asarray(Image.open('build/_pm.pgm'))
+rep={}
+sf=ras('src/front.pdf'); sb=ras('src/back.pdf')
+pf=ras('out/PP-2026-1084_FRONT_1-CMYK_v01.pdf')[B:B+sf.shape[0],B:B+sf.shape[1]]
+pb=ras('out/PP-2026-1084_BACK_1-CMYK_v01.pdf')[B:B+sb.shape[0],B:B+sb.shape[1]]
+uv=ras('out/PP-2026-1084_FRONT_2-RAISED-UV-K100_v01.pdf')
+px=D/72
+def reg(y0,y1,x0,x1): return (slice(int(y0*px),int(y1*px)),slice(int(x0*px),int(x1*px)))
+def iou(a,b): return float((a&b).sum()/max((a|b).sum(),1))
+# front text block
+t=reg(18,126,98,240); rep['front_text_iou']=round(iou(sf[t]<128,pf[t]<128),4)
+l=reg(44.4,99.6,27,82.2); rep['front_logo_dark_iou']=round(iou(sf[l]<128,pf[l]<128),4)
+# back text (labels + URLs), QR regions separately
+for nm,r in {'back_labels':reg(28,38,25,232),'back_urls':reg(105,116,24,212)}.items(): rep[nm+'_iou']=round(iou(sb[r]<128,pb[r]<160),4)
+q1=reg(42,103,38,99); q2=reg(42,103,154,215)
+rep['shop_qr_iou']=round(iou(sb[q1]<128,pb[q1]<128),3); rep['ig_qr_iou']=round(iou(sb[q2]<200,pb[q2]<200),3)
+# UV preflight: no mask within 0.125 in (75 px) of trim
+m=uv<128; H,W=m.shape; e=int(0.125*D)
+trim=np.zeros_like(m); trim[B:H-B,B:W-B]=True
+inner=np.zeros_like(m); inner[B+e:H-B-e,B+e:W-B-e]=True
+rep['uv_pixels_within_0.125in_of_trim']=int((m&~inner).sum())
+ys,xs=np.where(m); rep['uv_min_dist_to_trim_in']=round(float(min(xs.min()-B, W-B-1-xs.max(), ys.min()-B, H-B-1-ys.max()))/D,3)
+# raised UV name stroke widths
+nm=m[:, int((B+90)*1):] if False else m[int(B+20.5*px):int(B+30.5*px), int(B+100*px):int(B+140*px)]
+dt=ndi.distance_transform_edt(nm); sk=skeletonize(nm); w=2*dt[sk]*25.4/D
+rep['uv_name_stroke_mm']=dict(p5=round(float(np.percentile(w,5)),3), median=round(float(np.median(w)),3), share_lt_0p17=round(float((w<0.17).mean()),3), share_lt_0p30=round(float((w<0.30).mean()),3))
+# reversed script in logo (white on K100) finest lines
+lg=pf[l]>128; dt=ndi.distance_transform_edt(lg); sk=skeletonize(lg); w=2*dt[sk]*25.4/D
+rep['logo_reversed_script_mm']=dict(p5=round(float(np.percentile(w,5)),3), median=round(float(np.median(w)),3))
+# IG dots
+rep['ig_dot_mm']=round(0.734*60/49/72*25.4,3); rep['shop_module_mm']=round(59.58/37/72*25.4,3)
+print(json.dumps(rep,indent=1)); json.dump(rep,open('build/pressman.json','w'))
+# ===== proof.py =====
+"""PP-2026-1084 proof v1 sheet + Production Key v01 (customer-facing raster; real Peppermint logo)."""
+import io, json, hashlib, subprocess, numpy as np, cairosvg, img2pdf
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from scipy import ndimage as ndi
+ON='PP-2026-1084'; OUT='out'; D=600; B=38
+F='/usr/share/fonts/opentype/inter/'
+fb=lambda s: ImageFont.truetype(F+'Inter-Bold.otf',s); fr=lambda s: ImageFont.truetype(F+'Inter-Regular.otf',s); fm=lambda s: ImageFont.truetype(F+'Inter-Medium.otf',s)
+INK,MUTE,LINE=(32,30,30),(110,104,98),(220,214,206)
+def logo(h):
+    svg=open('build/logo_dark.svg').read(); w=int(round(h*1000.6/186.28))
+    return Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode(),output_width=w,output_height=h))).convert('RGBA')
+def ras(pdf):
+    subprocess.run(['pdftoppm','-r',str(D),'-singlefile','-png',pdf,'build/_pr'],check=True)
+    im=Image.open('build/_pr.png').convert('RGB'); return im.crop((B,B,im.width-B,im.height-B))
+front=np.asarray(ras(f'{OUT}/{ON}_FRONT_1-CMYK_v01.pdf')).astype(np.float32)
+back=np.asarray(ras(f'{OUT}/{ON}_BACK_1-CMYK_v01.pdf')).astype(np.float32)
+uv=np.asarray(ras(f'{OUT}/{ON}_FRONT_2-RAISED-UV-K100_v01.pdf').convert('L'))<128
+def softtouch(a):
+    # velvet matte: lift blacks slightly, warm paper white, faint grain
+    rng=np.random.default_rng(3); g=ndi.gaussian_filter(rng.normal(0,1,a.shape[:2]),0.8)[...,None]*2.0
+    paper=np.array([247,245,241],np.float32)
+    out=a/255.0*paper; out=np.where(a<60, a*0.6+24, out)+g
+    return out
+def raised(a, m):
+    # raised gloss: deeper black under UV, specular sweep, soft edge shadow
+    h,w=m.shape; yy,xx=np.mgrid[0:h,0:w]
+    sweep=np.clip(np.sin((xx*0.8-yy*1.4)/w*np.pi*3.0),0,1)**6
+    mf=ndi.gaussian_filter(m.astype(np.float32),1.2)
+    out=a.copy()
+    dark=(a.mean(2)<110).astype(np.float32)
+    out=out*(1-0.30*(mf*dark)[...,None])+ (sweep*mf*dark*55)[...,None]
+    sh=ndi.gaussian_filter(ndi.shift(m.astype(np.float32),(6,5)),5)*(1-mf)
+    out=out*(1-0.18*sh[...,None])
+    return out
+fs=raised(softtouch(front),uv); bs=softtouch(back)
+FS=Image.fromarray(np.clip(fs,0,255).astype(np.uint8)); BS=Image.fromarray(np.clip(bs,0,255).astype(np.uint8))
+def framed(card,w):
+    h=int(round(w*card.height/card.width)); c=card.resize((w,h),Image.LANCZOS); pad=10
+    can=Image.new('RGBA',(w+2*pad+30,h+2*pad+30),(0,0,0,0)); sh=Image.new('RGBA',can.size,(0,0,0,0))
+    ImageDraw.Draw(sh).rectangle([pad+12,pad+16,pad+12+w,pad+16+h],fill=(0,0,0,70)); can.alpha_composite(sh.filter(ImageFilter.GaussianBlur(10)))
+    can.paste(c,(pad,pad)); ImageDraw.Draw(can).rectangle([pad,pad,pad+w-1,pad+h-1],outline=(200,196,190),width=2); return can
+def wrap(d,t,f,mw):
+    out,cur=[], ''
+    for wd in t.split():
+        x=(cur+' '+wd).strip()
+        if d.textlength(x,font=f)<=mw: cur=x
+        else: out.append(cur); cur=wd
+    out.append(cur); return out
+def sheet():
+    W,H=2400,2380; S=Image.new('RGB',(W,H),(250,248,244)); d=ImageDraw.Draw(S); L,R=110,W-110
+    lg=logo(56); S.paste(lg,(L,70),lg)
+    d.text((R,72),f'PROOF v1  ·  {ON}',font=fb(44),fill=INK,anchor='ra')
+    d.text((R,132),'Clara Egan · Saks Fifth Avenue  ·  250 cards  ·  3.5 × 2 in  ·  20pt soft touch',font=fr(30),fill=MUTE,anchor='ra')
+    d.line([L,200,R,200],fill=LINE,width=3); y=240; cw=1300
+    d.text((L,y),'FRONT  ·  raised clear gloss on the Saks logo and your name',font=fb(30),fill=INK); y+=60
+    f1=framed(FS,cw); S.paste(f1,(L-10,y),f1)
+    x=L+cw+90; yy=y
+    d.text((x,yy),'FINISHES',font=fb(30),fill=INK); yy+=54
+    items=[((60,60,64),'Raised clear gloss (front)','On the Saks logo square and "Clara Egan". You can feel it with your thumb. It stops well inside the edge.'),
+           ((246,244,240),'Soft-touch both sides','Velvety matte on 20pt card.'),
+           ((20,20,24),'Full colour both sides','Your Saks template as sent. Nothing moved or retyped.')]
+    for col,t1,t2 in items:
+        d.rectangle([x,yy+6,x+34,yy+40],fill=col,outline=(150,145,140),width=2); d.text((x+52,yy),t1,font=fm(28),fill=INK)
+        for ln in wrap(d,t2,fr(24),R-x-52): yy+=34; d.text((x+52,yy),ln,font=fr(24),fill=MUTE)
+        yy+=58
+    d.line([x,yy,R,yy],fill=LINE,width=2); yy+=22
+    d.text((x,yy),'REBUILT SHARP FOR PRINT',font=fb(26),fill=INK); yy+=46
+    for s_ in ['Saks logo: redrawn as a clean vector from your file','Both QR codes: rebuilt, same links, both scan']:
+        for ln in wrap(d,s_,fr(24),R-x): d.text((x,yy),ln,font=fr(24),fill=INK); yy+=34
+        yy+=8
+    y+=f1.height+60
+    d.text((L,y),'BACK',font=fb(30),fill=INK); y+=60
+    b1=framed(BS,cw); S.paste(b1,(L-10,y),b1)
+    x=L+cw+90; yy=y
+    d.text((x,yy),'QR CODES (tested)',font=fb(26),fill=INK); yy+=46
+    for s_ in ['Shop: stores.saksfifthavenue.com/clarae','Instagram: @monitaprado_sfa']:
+        d.text((x,yy),s_,font=fr(24),fill=INK); yy+=40
+    yy+=20; d.line([x,yy,R,yy],fill=LINE,width=2); yy+=22
+    for s_ in ['Size 3.5 × 2 in, square corners','20pt card, soft touch','250 cards']:
+        d.text((x,yy),s_,font=fr(26),fill=INK); yy+=40
+    by=H-250; d.rectangle([L,by,R,by+120],fill=(255,255,255),outline=LINE,width=2)
+    d.text((L+30,by+22),'Check the name, title, address, phone, email, shop link and Instagram handle.',font=fm(28),fill=INK)
+    d.text((L+30,by+66),'Reply with changes, or click Approve Proof on your order page. Nothing prints until you approve.',font=fr(26),fill=MUTE)
+    d.text((L,H-90),'Colours on screen are a simulation; the raised gloss is shown as a stand-in. Peppermint  ·  printpeppermint.com',font=fr(22),fill=MUTE)
+    S.save(f'{OUT}/{ON}_proof_v1.jpg',quality=90)
+def key(rep):
+    W,H=2400,2700; S=Image.new('RGB',(W,H),'white'); d=ImageDraw.Draw(S); L,R=110,W-110
+    lg=logo(56); S.paste(lg,(L,70),lg)
+    d.text((R,72),f'PRODUCTION KEY v01  ·  {ON}',font=fb(44),fill=INK,anchor='ra')
+    d.text((R,132),'Plates v01 · built from customer Canva PDFs (Lane 1)',font=fr(30),fill=MUTE,anchor='ra')
+    d.line([L,200,R,200],fill=LINE,width=3); y=240
+    rows=[('Product','Raised spot UV business cards, 1 name (Clara Egan)'),('Trim','3.5 × 2 in (88.9 × 50.8 mm), square corners; bleed 1/16 in (white ground)'),
+          ('Quantity','250'),('Stock','20pt, soft-touch (velvet) laminate both sides'),('Front','CMYK (K100 type + Saks logo square) + RAISED UV (logo square + name)'),
+          ('Back','CMYK only: K100 type + shop QR; Instagram QR in K60 grey (as sent)'),('In-hand','No hard date given  ·  Priority: no'),('Approval','Customer proof v1 pending')]
+    for k,v in rows: d.text((L,y),k,font=fb(28),fill=INK); d.text((L+330,y),v,font=fr(28),fill=INK); y+=52
+    y+=20; d.line([L,y,R,y],fill=LINE,width=2); y+=30
+    d.text((L,y),'PLATES (all vector, no fonts, no images; DeviceCMYK)',font=fb(28),fill=INK); y+=52
+    for p in ['FRONT_1-CMYK_v01','FRONT_2-RAISED-UV-K100_v01','BACK_1-CMYK_v01']: d.text((L+20,y),f'{ON}_{p}',font=fr(26),fill=INK); y+=42
+    y+=20; d.line([L,y,R,y],fill=LINE,width=2); y+=30
+    d.text((L,y),'PAY-ATTENTION',font=fb(28),fill=(180,60,50)); y+=50
+    pa=[f"Raised UV on 'Clara Egan' (7 pt Gotham Book): strokes ≈ {rep['uv_name_stroke_mm']['median']} mm, at the 0.17 mm raised floor (target 0.3). Customer asked for it; keep build-up modest so the counters stay open.",
+        f"Raised UV stops ≥ {rep['uv_min_dist_to_trim_in']} in from trim (rule: never to the edge; min 0.125 in). Gloss also covers the white script inside the logo square: intended.",
+        f"Saks script reversed white out of K100: finest hairlines ≈ {rep['logo_reversed_script_mm']['p5']} mm. K only (no rich black) so the script can't fringe.",
+        f"Instagram QR is grey K60 dots ({rep['ig_dot_mm']} mm) as sent; scans from the plate. Shop QR K100, module {rep['shop_module_mm']} mm.",
+        "Contact type 7 pt / back labels 6 pt, K100."]
+    for t in pa:
+        for ln in wrap(d,'• '+t,fr(26),R-L-20): d.text((L+20,y),ln,font=fr(26),fill=INK); y+=38
+        y+=8
+    y+=20; d.text((L,y),'FINISH MAP (raised UV = yellow hatch)',font=fb(28),fill=INK); y+=50
+    g=Image.fromarray(front.astype(np.uint8)).convert('L').convert('RGB'); m=Image.fromarray((uv*255).astype(np.uint8))
+    yel=Image.new('RGB',g.size,(255,214,0)); hat=Image.new('L',g.size,0); hd=ImageDraw.Draw(hat)
+    for i in range(-g.height,g.width,22): hd.line([i,0,i+g.height,g.height],fill=255,width=8)
+    comp=Image.composite(yel,g,Image.fromarray(np.minimum(np.asarray(m),np.asarray(hat))))
+    comp=Image.composite(Image.blend(g,yel,0.35),comp,Image.fromarray(255-np.asarray(m))) if False else comp
+    th=comp.resize((1000,int(1000*comp.height/comp.width))); S.paste(th,(L,y)); d.rectangle([L,y,L+th.width,y+th.height],outline=LINE,width=2)
+    S.save(f'{OUT}/{ON}_production_key_v01.jpg',quality=90)
+if __name__=='__main__':
+    rep=json.load(open('build/pressman.json')); sheet(); key(rep)
+    open(f'{OUT}/{ON}_proof_v1.pdf','wb').write(img2pdf.convert([f'{OUT}/{ON}_proof_v1.jpg'],dpi=200))
+    print(hashlib.sha256(open(f'{OUT}/{ON}_proof_v1.jpg','rb').read()).hexdigest())

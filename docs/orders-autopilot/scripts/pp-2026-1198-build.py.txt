@@ -1,0 +1,122 @@
+# PP-2026-1198 v03 build (run 408 F2). Needs svgplates.py (see claude/orders-autopilot/scripts/pp-2026-1209-build.py.txt), shapely, scikit-image.
+# 1) amp_mask.py on stackedmark png (6000px): & mask = red component minus stems + interlace bands. 2) build_b3.py: foil = v2 monogram vector ∩ dilated & mask; ink = v2 ink + small & (from B_FOIL_v02). 3) plates: K100, mm->pt, TrimBox 3mm inset.
+# ===== amp_mask.py =====
+import numpy as np
+from scipy import ndimage
+from PIL import Image
+lab=np.load('slab.npy'); red=(lab==1); l2=np.load('l2.npy')
+H,W=red.shape
+amp=np.isin(l2,[1,3,4,5,6,9])
+def runs(col):
+    c=col.astype(int); d=np.diff(np.r_[0,c,0]); s=np.where(d==1)[0]; e=np.where(d==-1)[0]-1; return list(zip(s,e))
+def edges(xs, lo, hi, lbl):
+    T=[];B=[]
+    for X in xs:
+        for a,b in runs(l2[:,X]==lbl):
+            if a>=lo and b<=hi: T.append((X,a)); B.append((X,b))
+    return T,B
+def band(xa,xb,left,right):
+    # left=(lbl,lo,hi) on X<xa, right=(lbl,lo,hi) on X>xb
+    T1,B1=edges(range(xa-160,xa,4),left[1],left[2],left[0]); T2,B2=edges(range(xb+1,xb+161,4),right[1],right[2],right[0])
+    T=np.array(T1+T2); Bt=np.array(B1+B2)
+    pt=np.polyfit(T[:,0],T[:,1],2); pb=np.polyfit(Bt[:,0],Bt[:,1],2)
+    m=np.zeros_like(red)
+    for X in range(xa,xb+1):
+        y0=int(round(np.polyval(pt,X))); y1=int(round(np.polyval(pb,X)))
+        m[y0:y1+1,X]=True
+    return m&red, (pt,pb)
+# I stem 1357-1769: arc (left lbl4 1600-1950, right lbl3 1400-1650); bowl bottom (left lbl4 3600-4400 , right lbl9 4100-4600)
+bandA,_=band(1357,1769,(4,1600,1950),(3,1400,1650))
+bandC,_=band(1357,1769,(4,3600,4450),(9,4100,4600))
+amp|=bandA|bandC
+# B column top: swash part
+col=np.zeros_like(red); col[:1800,2893:3306]=red[:1800,2893:3306]
+cl,n=ndimage.label(col); sw=[i+1 for i in range(n) if ndimage.find_objects(cl)[i][0].start<200]
+amp|=np.isin(cl,sw)
+# cut B bottom serif from lbl9: fit bowl lower edge on X 1800-2300, remove lbl9 pixels below it (X>2300)
+pts=[(X,max(b for a,b in runs(l2[:,X]==9))) for X in range(1800,2300,10)]
+p=np.polyfit([q[0] for q in pts],[q[1] for q in pts],2)
+yy,xx=np.nonzero(l2==9); sel=(xx>2300)&(yy>np.polyval(p,xx)+2)
+amp[yy[sel],xx[sel]]=False
+amp=ndimage.binary_opening(amp,iterations=2)&red
+np.save('amp.npy',amp)
+x0,y0,x1,y1=700,50,5300,4850; s=5
+out=np.full((y1-y0,x1-x0,3),255,np.uint8); out[red[y0:y1,x0:x1]]=(47,74,74); out[amp[y0:y1,x0:x1]]=(196,160,70)
+out[(lab>1)[y0:y1,x0:x1]]=(47,74,74)
+Image.fromarray(out).resize(((x1-x0)//s,(y1-y0)//s)).save('amp_view.png')
+# ===== build_b3.py =====
+import re, numpy as np
+from skimage import measure
+from shapely.geometry import Polygon, MultiPolygon
+from shapely.ops import unary_union
+from shapely import make_valid
+def flatten(d,steps=12):
+    toks=re.findall(r'[MLCHVZ]|-?\d*\.?\d+(?:e-?\d+)?',d); i=0; cmd=None; subs=[]; cur=None; cx=cy=0
+    def num():
+        nonlocal i; v=float(toks[i]); i+=1; return v
+    while i<len(toks):
+        t=toks[i]
+        if t in 'MLCHVZ': cmd=t; i+=1
+        if cmd=='Z':
+            if cur: subs.append(cur); cur=None
+            cmd=None; continue
+        if cmd=='M':
+            if cur: subs.append(cur)
+            cx,cy=num(),num(); cur=[(cx,cy)]; cmd='L'
+        elif cmd=='L': cx,cy=num(),num(); cur.append((cx,cy))
+        elif cmd=='H': cx=num(); cur.append((cx,cy))
+        elif cmd=='V': cy=num(); cur.append((cx,cy))
+        elif cmd=='C':
+            x1,y1,x2,y2,x3,y3=[num() for _ in range(6)]
+            for k in range(1,steps+1):
+                t_=k/steps; mt=1-t_
+                cur.append((mt**3*cx+3*mt*mt*t_*x1+3*mt*t_*t_*x2+t_**3*x3, mt**3*cy+3*mt*mt*t_*y1+3*mt*t_*t_*y2+t_**3*y3))
+            cx,cy=x3,y3
+        else: i+=1
+    if cur: subs.append(cur)
+    return subs
+def evenodd_poly(subs):
+    g=None
+    for s in subs:
+        if len(s)<3: continue
+        p=make_valid(Polygon(s))
+        g=p if g is None else g.symmetric_difference(p)
+    return g
+s=open('MASTER_v02.svg').read()
+bink=re.search(r'<g id="B_FRONT_1-PMS-5463U"[^>]*>(.*?)</g>',s,re.S).group(1)
+d_ink=re.search(r'\bd="([^"]+)"',bink).group(1)
+subs_ink=flatten(d_ink)
+mono=evenodd_poly(subs_ink[:7])
+d_small=re.search(r'\bd="([^"]+)"',open('B_FOIL_v02.svg').read()).group(1)
+# amp raster -> polygons in mm
+amp=np.load('amp.npy')
+pad=np.pad(amp,1)
+cs=measure.find_contours(pad.astype(float),0.5)
+k=0.0065925
+polys=[]
+for c in cs:
+    if len(c)<20: continue
+    pts=[(13.43+(x-1-730)*k, 28.49+(y-1-71)*k) for y,x in c]
+    polys.append(pts)
+ampg=evenodd_poly(polys).simplify(0.003)
+foil=make_valid(ampg.buffer(0.02).intersection(mono))
+foil=foil.buffer(0)
+print('foil area mm2',round(foil.area,2),'mono area',round(mono.area,2))
+def geom_to_d(g):
+    out=[]
+    geoms=[g] if g.geom_type=='Polygon' else [x for x in getattr(g,'geoms',[]) if x.geom_type=='Polygon']
+    for p in geoms:
+        for ring in [p.exterior]+list(p.interiors):
+            c=list(ring.coords)
+            out.append('M'+' L'.join('%.4f,%.4f'%xy for xy in c)+' Z')
+    return ' '.join(out)
+d_foil=geom_to_d(foil)
+hdr='<svg xmlns="http://www.w3.org/2000/svg" width="56.8mm" height="94.9mm" viewBox="0 0 56.8 94.9">'
+open('PP-2026-1198_B_FRONT_1-PMS-5463U_v03.svg','w').write(hdr+'<g id="FRONT_1-PMS-5463U"><path fill="#000000" fill-rule="nonzero" d="%s"/><path fill="#000000" fill-rule="nonzero" d="%s"/></g></svg>'%(d_ink,d_small))
+open('PP-2026-1198_B_FRONT_2-HF-CH-171M_v03.svg','w').write(hdr+'<g id="FRONT_2-HF-CH-171M (gold foil + light registered deboss, same die)"><path fill="#000000" fill-rule="evenodd" d="%s"/></g></svg>'%d_foil)
+open('d_ink.txt','w').write(d_ink); open('d_small.txt','w').write(d_small); open('d_foil.txt','w').write(d_foil)
+# min width check of foil: erosion test
+for w in (0.10,0.15,0.2):
+    e=foil.buffer(-w/2)
+    lost=foil.area-e.buffer(w/2).area
+    print('width<%.2fmm area lost %.3f mm2 (%.1f%%)'%(w,lost,100*lost/foil.area))

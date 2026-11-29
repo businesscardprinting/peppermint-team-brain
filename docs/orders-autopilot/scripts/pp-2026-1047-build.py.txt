@@ -1,0 +1,251 @@
+# PP-2026-1047 proof v3 / plates v03 build (Orders Autopilot run 347, 8 Nov 2026)
+# Inputs: v02 plates from quote-attachments/messages/order-ef227d6d-.../agent-17941256*-PP-2026-1047_*_v02.pdf (files.sign then curl).
+# Method: parse each plate's content stream with pikepdf, classify every filled object by y band, move/scale coordinates, write back. No glyph changes.
+
+# ===== pdfobj.py =====
+import pikepdf
+CON={'m':2,'l':2,'c':6,'v':4,'y':4,'re':4,'h':0}
+PAINT={'f','f*','F','B','B*','b','b*','S','s','n'}
+def load(fn):
+    p=pikepdf.open(fn); ops=pikepdf.parse_content_stream(p.pages[0])
+    head=[];objs=[];cur=[];tail=[]
+    for a,o in ops:
+        o=str(o)
+        if o in CON: cur.append((o,[float(x) for x in a]))
+        elif o in PAINT: objs.append({'path':cur,'paint':o}); cur=[]
+        elif not objs and not cur: head.append((o,a))
+        else: tail.append((o,a))
+    return p,head,objs,tail
+def subpaths(path):
+    out=[];cur=[]
+    for o,a in path:
+        if o in('m','re') and cur: out.append(cur);cur=[]
+        cur.append((o,a))
+    if cur: out.append(cur)
+    return out
+def bbox(path):
+    xs=[];ys=[]
+    for o,a in path:
+        if o=='re': xs+=[a[0],a[0]+a[2]]; ys+=[a[1],a[1]+a[3]]
+        else: xs+=a[0::2]; ys+=a[1::2]
+    return (min(xs),min(ys),max(xs),max(ys)) if xs else None
+def xf(path,s,cx,cy,tx,ty):
+    # scale s about (cx,cy) then translate (tx,ty)
+    out=[]
+    for o,a in path:
+        if o=='re':
+            x,y,w,h=a; out.append((o,[cx+(x-cx)*s+tx, cy+(y-cy)*s+ty, w*s, h*s]))
+        else:
+            b=list(a)
+            for i in range(0,len(b),2):
+                b[i]=cx+(b[i]-cx)*s+tx; b[i+1]=cy+(b[i+1]-cy)*s+ty
+            out.append((o,b))
+    return out
+
+# ===== build_plates_v03.py =====
+#!/usr/bin/env python3
+"""PP-2026-1047 Alex Yufik: plates v03 from v02 (his 8 Nov 17:40 UTC spacing request).
+Pure geometric moves on the v02 vector plates (page pt, y down after the cm flip):
+ name +0, board line +2.25, license line +4.0 (leading +16%/+18%), gold vertical rule 36->40 tall,
+ emblem + emboss re-centred on the rule (+2.0), divider gap +1.75, divider->contact gap 5.17->8.0,
+ contact line (phone/web/email + icons + separators) x1.05, each segment scaled about its own left edge and the gaps
+ tightened so the line runs exactly the v2 divider width (18.75-242.25, margins unchanged), address gap 4.69->5.2,
+ whole front re-centred vertically on the trim (D). Back plate unchanged (copied as v03)."""
+import sys, json, pikepdf, shutil
+sys.path.insert(0, '/home/claude/w1047/build')
+from pdfobj import load, bbox, subpaths, xf
+IN='/home/claude/w1047/in'; OUT='/home/claude/w1047/out'
+import os; os.makedirs(OUT, exist_ok=True)
+S=1.05
+# contact segments (v2 x-extents): icon,phone,sep,icon,web,sep,icon,email
+SEG=[(21.32,27.71),(30.84,66.01),(70.5,71.25),(75.29,81.71),(84.56,144.39),(148.5,149.25),(153.29,159.71),(162.72,239.84)]
+SEG_CUT=[29,68,73,83,146.5,151,161]
+DIV_X0,DIV_X1=18.75,242.25
+C_CX=(21.32+239.84)/2; C_CY=(93.67+100.03)/2; C_H=100.03-93.67
+NAME_TOP=39.86
+# layout chain (relative, D=0)
+RULE_TOP=40.5; RULE_H=40.0; RULE_BOT=RULE_TOP+RULE_H
+DIV_Y=RULE_BOT+13.0; DIV_H=0.75
+CON_TOP=DIV_Y+DIV_H+8.0; CON_BOT=CON_TOP+C_H*S
+ADR_TOP=CON_BOT+5.2; ADR_BOT=ADR_TOP+(110.52-104.72)
+D=(4.5+148.5)/2-(NAME_TOP+ADR_BOT)/2
+CON_TY=(CON_TOP+D+C_H*S/2)-C_CY
+moves={'name':D,'board':D+2.25,'license':D+4.0,'address':(ADR_TOP+D)-104.72,'emblem':D+2.0}
+def band(b):
+    cy=(b[1]+b[3])/2
+    return 'name' if cy<54 else 'board' if cy<67 else 'license' if cy<80 else 'contact' if cy<102 else 'address'
+def emit(head,objs,tail):
+    out=[]
+    for o,a in head: out.append((a,pikepdf.Operator(o)))
+    for ob in objs:
+        for o,a in ob['path']: out.append(([round(x,4) for x in a],pikepdf.Operator(o)))
+        out.append(([],pikepdf.Operator(ob['paint'])))
+    for o,a in tail: out.append((a,pikepdf.Operator(o)))
+    return pikepdf.unparse_content_stream(out)
+import bisect
+_cw=sum(b-a for a,b in SEG)*S; _gaps=[SEG[i+1][0]-SEG[i][1] for i in range(len(SEG)-1)]
+GF=((DIV_X1-DIV_X0)-_cw)/sum(_gaps)
+NEWL=[DIV_X0]
+for i in range(1,len(SEG)): NEWL.append(NEWL[-1]+(SEG[i-1][1]-SEG[i-1][0])*S+_gaps[i-1]*GF)
+def seg_of(b): return bisect.bisect(SEG_CUT,(b[0]+b[2])/2)
+def tr(ob,kind):
+    if kind=='contact':
+        i=seg_of(bbox(ob['path'])); ob['path']=xf(ob['path'],S,SEG[i][0],C_CY,NEWL[i]-SEG[i][0],CON_TY)
+    else: ob['path']=xf(ob['path'],1,0,0,0,moves[kind])
+log={}
+# FRONT_1 ink
+p,h,objs,t=load(f'{IN}/F1_v02.pdf'); cnt={}
+for ob in objs:
+    k=band(bbox(ob['path'])); cnt[k]=cnt.get(k,0)+1; tr(ob,k)
+p.pages[0].Contents=p.make_stream(emit(h,objs,t)); p.save(f'{OUT}/PP-2026-1047_FRONT_1-K100-BLACK_v03.pdf'); log['F1']=cnt
+# FRONT_2 foil
+p,h,objs0,t=load(f'{IN}/F2_v02.pdf'); kinds=[]; objs=[]
+for ob in objs0:
+    sp=subpaths(ob['path'])
+    if ob['paint']=='f' and len(sp)>3:   # the 3 contact icons in one path: split per icon
+        grp={}
+        for q in sp: grp.setdefault(seg_of(bbox(q)),[]).extend(q)
+        objs+=[{'path':v,'paint':'f'} for k,v in sorted(grp.items())]
+    else: objs.append(ob)
+for ob in objs:
+    b=bbox(ob['path'])
+    if ob['path'][0][0]=='re' and b[2]-b[0]<1 and b[3]-b[1]>30:   # vertical rule
+        x,y,w,hh=ob['path'][0][1]; ob['path']=[('re',[x,RULE_TOP+D,w,RULE_H])]; kinds.append('rule')
+    elif ob['path'][0][0]=='re' and b[2]-b[0]>200:                 # divider
+        x,y,w,hh=ob['path'][0][1]; ob['path']=[('re',[x,DIV_Y+D,w,DIV_H])]; kinds.append('divider')
+    elif ob['paint']=='f*':                                        # emblem
+        tr(ob,'emblem'); kinds.append('emblem')
+    else:                                                          # separators + icons
+        tr(ob,'contact'); kinds.append('contact')
+p.pages[0].Contents=p.make_stream(emit(h,objs,t)); p.save(f'{OUT}/PP-2026-1047_FRONT_2-HF-CH-171M-K100_v03.pdf'); log['F2']=kinds
+# FRONT_3 emboss
+p,h,objs,t=load(f'{IN}/F3_v02.pdf')
+for ob in objs: tr(ob,'emblem')
+p.pages[0].Contents=p.make_stream(emit(h,objs,t)); p.save(f'{OUT}/PP-2026-1047_FRONT_3-EMBOSS-REGISTERED-K100_v03.pdf')
+shutil.copy(f'{IN}/B1_v02.pdf', f'{OUT}/PP-2026-1047_BACK_1-K100-BLACK_v03.pdf')
+log.update(GF=GF,NEWL=NEWL,D=D,moves=moves,con_ty=CON_TY,layout=dict(rule=(RULE_TOP+D,RULE_BOT+D),div=DIV_Y+D,con=(CON_TOP+D,CON_BOT+D),adr=(ADR_TOP+D,ADR_BOT+D)))
+print(json.dumps(log,indent=1,default=str))
+
+# ===== sim.py (front simulation render) =====
+import numpy as np, subprocess
+from PIL import Image, ImageFilter
+from scipy import ndimage
+def ras(pdf, dpi):
+    subprocess.run(['pdftoppm','-r',str(dpi),'-gray','-singlefile','-png',pdf,'/tmp/_s'],check=True)
+    return 1.0-np.array(Image.open('/tmp/_s.png').convert('L')).astype(np.float32)/255.0
+def sim(f1,f2,f3,dpi=600,seed=3):
+    k=ras(f1,dpi); g=ras(f2,dpi); e=ras(f3,dpi)
+    b=int(round(4.5/72*dpi)); sl=(slice(b,-b),slice(b,-b))
+    k,g,e=k[sl],g[sl],e[sl]
+    H,W=k.shape; rng=np.random.default_rng(seed)
+    # cotton paper: warm white + fibre noise
+    paper=np.array([246,243,236],np.float32)
+    n=ndimage.gaussian_filter(rng.normal(0,1,(H,W)),1.2)*3.0+ndimage.gaussian_filter(rng.normal(0,1,(H,W)),6)*2.0
+    img=np.ones((H,W,3),np.float32)*paper+n[...,None]
+    # emboss height (soft dome on the emboss plate) -> shading for paper+foil
+    h=ndimage.gaussian_filter(e,dpi/120.0)
+    gy,gx=np.gradient(h); L=np.array([-0.6,-0.8])  # light from upper left
+    shade=-(gx*L[0]+gy*L[1])*dpi/16.0
+    # ink
+    ink=np.array([33,30,31],np.float32)
+    img=img*(1-k[...,None])+ink*k[...,None]
+    # matte gold foil: base + soft sheen gradient + fine grain
+    yy,xx=np.mgrid[0:H,0:W]/float(max(H,W))
+    sheen=0.10*np.sin((xx*1.3+yy*0.9)*6.0)+0.025*ndimage.gaussian_filter(rng.normal(0,1,(H,W)),0.8)
+    gold=np.array([196,160,92],np.float32)
+    gl=gold[None,None,:]*(1+sheen[...,None])
+    img=img*(1-g[...,None])+gl*g[...,None]
+    img=img*(1+(np.clip(shade,-0.16,0.16)*(0.25+0.75*g))[...,None])
+    return Image.fromarray(img.clip(0,255).astype(np.uint8))
+
+# ===== render.py =====
+import subprocess, numpy as np
+from PIL import Image
+def ras(pdf, dpi):
+    subprocess.run(['pdftoppm','-r',str(dpi),'-gray','-singlefile','-png',pdf,'/tmp/_r'],check=True)
+    a=np.array(Image.open('/tmp/_r.png').convert('L')).astype(np.float32)/255.0
+    return 1.0-a   # coverage 0..1
+def flat(f1,f2,dpi=600,paper=(246,243,236),ink=(35,31,32),gold=(190,152,82)):
+    k=ras(f1,dpi); g=ras(f2,dpi)
+    img=np.ones(k.shape+(3,),np.float32)*np.array(paper,np.float32)
+    img=img*(1-k[...,None])+np.array(ink,np.float32)*k[...,None]
+    img=img*(1-g[...,None])+np.array(gold,np.float32)*g[...,None]
+    im=Image.fromarray(img.clip(0,255).astype(np.uint8))
+    b=int(round(4.5/72*dpi))
+    return im.crop((b,b,im.width-b,im.height-b))
+
+# ===== sheet_v3.py (proof sheet; reuses crops of proof_v2.jpg: logo header, back panel, THE BUILD, footer) =====
+import sys, hashlib; sys.path.insert(0,'/home/claude/w1047/build')
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from sim import sim
+from render import flat
+V2=Image.open('/home/claude/w1047/in/proof_v2.jpg').convert('RGB')
+O='/home/claude/w1047/out/PP-2026-1047_'; I='/home/claude/w1047/in/'
+BG=(250,249,245); INK=(32,30,30); MUTE=(110,104,98); LINE=(222,218,210); CORAL=(255,79,94)
+F='/usr/share/fonts/opentype/inter/'
+fB=ImageFont.truetype(F+'Inter-SemiBold.otf',46); fR=ImageFont.truetype(F+'Inter-Regular.otf',34)
+fL=ImageFont.truetype(F+'Inter-Medium.otf',30); fT=ImageFont.truetype(F+'Inter-Regular.otf',32); fS=ImageFont.truetype(F+'Inter-Regular.otf',26)
+fA=ImageFont.truetype(F+'Inter-SemiBold.otf',32)
+W=2400; L=120; R=W-L
+front=sim(O+'FRONT_1-K100-BLACK_v03.pdf',O+'FRONT_2-HF-CH-171M-K100_v03.pdf',O+'FRONT_3-EMBOSS-REGISTERED-K100_v03.pdf',617)
+front=front.resize((2160,round(2160/1.75)),Image.LANCZOS)
+back=V2.crop((0,1620,2400,2950))
+v2f=flat(I+'F1_v02.pdf',I+'F2_v02.pdf',300).resize((1040,594),Image.LANCZOS)
+v3f=flat(O+'FRONT_1-K100-BLACK_v03.pdf',O+'FRONT_2-HF-CH-171M-K100_v03.pdf',300).resize((1040,594),Image.LANCZOS)
+build=V2.crop((1238,3830,2300,4240))
+foot=V2.crop((0,4431,2400,4758))
+H=4900; s=Image.new('RGB',(W,H),BG); d=ImageDraw.Draw(s)
+s.paste(V2.crop((0,0,700,200)),(0,0))
+d.text((R,112),"PROOF v3  ·  PP-2026-1047",font=fB,fill=INK,anchor='rs')
+d.text((R,170),"Alex Yufik  ·  250 hot foil business cards  ·  3.5 × 2 in",font=fR,fill=MUTE,anchor='rs')
+d.line((L,202,R,202),fill=LINE,width=3)
+y=245
+d.text((L,y),"FRONT",font=fL,fill=MUTE); d.text((R,y),"Enlarged  ·  updated in v3",font=fS,fill=MUTE,anchor='ra'); y+=60
+sh=Image.new('L',(front.width+80,front.height+80),0); ImageDraw.Draw(sh).rectangle((40,48,40+front.width,48+front.height),fill=90); sh=sh.filter(ImageFilter.GaussianBlur(18))
+s.paste(Image.new('RGB',sh.size,(120,110,100)),(L-40,y-40),sh); s.paste(front,(L,y)); y+=front.height+50
+s.paste(back,(0,y)); dd=ImageDraw.Draw(s); dd.rectangle((1500,y,W,y+50),fill=BG); dd.text((R,y+22),"Unchanged from v2",font=fS,fill=MUTE,anchor='ra')
+y+=back.height+30; d=ImageDraw.Draw(s)
+d.line((L,y,R,y),fill=LINE,width=3); y+=50
+d.text((L,y),"PROOF v2",font=fL,fill=MUTE); d.text((L+1080,y),"PROOF v3  (this one)",font=fL,fill=MUTE); y+=55
+for i,im in enumerate((v2f,v3f)):
+    x=L+i*1080; s.paste(im,(x,y)); d.rectangle((x-1,y-1,x+im.width,y+im.height),outline=LINE,width=2)
+y+=594+20
+d.text((L,y),"As sent on 8 Nov.",font=fS,fill=MUTE); d.text((L+1080,y),"Your spacing notes applied. Flat print simulation.",font=fS,fill=MUTE); y+=70
+d.line((L,y,R,y),fill=LINE,width=3); y+=45
+y0=y
+d.text((L,y),"WHAT WE CHANGED IN v3",font=fL,fill=MUTE); y+=60
+items=["Name, board line and license line opened up about 15%;\nthe gold rule beside them grows with the block and the\nemblem stays centred on it, same size.",
+       "More air above and below the gold divider.\nDivider and side margins stay as in v2.",
+       "Phone, website and email (with their icons) 5% larger\nand lower; the line now runs the full width of the\ndivider. Address unchanged in size.",
+       "Whole front re-centred top to bottom. Typography,\nfoil, emboss, paper and every word are unchanged.\nBack unchanged."]
+for n,t in enumerate(items,1):
+    d.text((L,y),str(n),font=fT,fill=CORAL); d.multiline_text((L+50,y),t,font=fT,fill=INK,spacing=10); y+=t.count('\n')*42+42+34
+s.paste(build,(1238,y0))
+y=max(y,y0+build.height)+10
+d.line((L,y,R,y),fill=LINE,width=3); y+=10
+s.paste(foot,(0,y)); y+=foot.height
+s=s.crop((0,0,W,y+20))
+s.save(O+'proof_v3.jpg',quality=90)
+s.save(O+'Proof_v3.pdf',resolution=300)
+print(s.size, hashlib.sha256(open(O+'proof_v3.jpg','rb').read()).hexdigest())
+
+# ===== key_v03.py =====
+import subprocess
+from PIL import Image, ImageDraw, ImageFont
+K=Image.open('/home/claude/w1047/in/key_v02.jpg').convert('RGB'); d=ImageDraw.Draw(K)
+BG=K.getpixel((5,5)); INK=(32,30,30); MUTE=(110,104,98)
+F='/usr/share/fonts/opentype/inter/'
+fB=ImageFont.truetype(F+'Inter-SemiBold.otf',46); fR=ImageFont.truetype(F+'Inter-Regular.otf',30)
+d.rectangle((900,80,2295,200),fill=BG)
+d.text((2280,138),"PRODUCTION KEY v03  ·  PP-2026-1047",font=fB,fill=INK,anchor='rs')
+d.text((2280,182),"Approved proof version = v3 (pending)  ·  250  ·  3.5 × 2 in  ·  32pt natural white cotton",font=fR,fill=MUTE,anchor='rs')
+d.rectangle((118,612,2290,652),fill=BG)
+d.text((120,615),"· Small black type on cotton: caps lines ~5.5 pt (front license line, back headings, letterspaced); contact line ~6.8 pt (v3, +5%). Customer art, kept.",font=fR,fill=INK)
+O='/home/claude/w1047/out/PP-2026-1047_'
+for f,(x0,y0,x1,y1) in [('FRONT_1-K100-BLACK',(120,879,1170,1494)),('FRONT_2-HF-CH-171M-K100',(1230,879,2280,1494)),('FRONT_3-EMBOSS-REGISTERED-K100',(120,1604,1170,2219))]:
+    subprocess.run(['pdftoppm','-r','300','-gray','-singlefile','-png',O+f+'_v03.pdf','/tmp/_k'],check=True)
+    im=Image.open('/tmp/_k.png').convert('RGB').resize((x1-x0-4,y1-y0-4),Image.LANCZOS)
+    K.paste(im,(x0+2,y0+2))
+K.save(O+'production_key_v03.jpg',quality=90)
+p=Image.open(O+'proof_v3.jpg').convert('RGB')
+p.save(O+'Proof_v3.pdf',save_all=True,append_images=[K],resolution=300)

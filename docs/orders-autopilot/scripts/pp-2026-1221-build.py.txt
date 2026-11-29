@@ -1,0 +1,285 @@
+# PP-2026-1221 Infina referral card build v02 (run 409 F2; v01 = run 408 F3). Files: vec.py, infina.py, layout_v2.py, plates_v2.py. Fonts from raw.githubusercontent.com/google/fonts (Cinzel[wght], PlayfairDisplay[wght], Ubuntu Regular/Medium/Bold/MediumItalic) into /tmp/f3/fonts/. INFINA vectors from PP-2026-1207 FRONT_2-RAISED-FOIL-GOLD-K100_v04.pdf (files.sign) -> /tmp/f3/in1221/1207_FRONT_2_foil_v04.pdf. Run: python3 infina.py && python3 plates_v2.py. Proof sheet: header/footer cropped from the real logo on the v1 sheet (pp_brand.py).
+
+########## FILE: vec.py
+"""Mini vector engine: outlined text + shapes -> CMYK PDF plates, SVG master, RGB preview."""
+import json, math, io
+from fontTools.ttLib import TTFont
+from fontTools.pens.basePen import BasePen
+from fontTools.pens.transformPen import TransformPen
+
+class OpsPen(BasePen):
+    def __init__(self, gs=None):
+        super().__init__(gs); self.subs = []; self.cur = None
+    def _moveTo(self, p): self.cur = [('M', [p])]; self.subs.append(self.cur)
+    def _lineTo(self, p): self.cur.append(('L', [p]))
+    def _curveToOne(self, a, b, c): self.cur.append(('C', [a, b, c]))
+    def _closePath(self): self.cur.append(('Z', []))
+    def _endPath(self): pass
+
+_fonts = {}
+def font(path, wght=None):
+    key = (path, wght)
+    if key not in _fonts:
+        f = TTFont(path)
+        if wght is not None and 'fvar' in f:
+            from fontTools.varLib.instancer import instantiateVariableFont
+            f = instantiateVariableFont(f, {'wght': wght})
+        _fonts[key] = f
+    return _fonts[key]
+
+def text_width(fnt, text, size, tracking=0.0):
+    cmap = fnt.getBestCmap(); hmtx = fnt['hmtx']; upm = fnt['head'].unitsPerEm
+    w = 0
+    for i, ch in enumerate(text):
+        g = cmap.get(ord(ch), cmap.get(ord('?')))
+        w += hmtx[g][0] * size / upm
+        if i < len(text) - 1: w += tracking * size / 1000
+    return w
+
+def text_subs(fnt, text, size, x, y, tracking=0.0, anchor='l', faux_italic=0.0, gmap=None):
+    cmap = fnt.getBestCmap(); gs = fnt.getGlyphSet(); hmtx = fnt['hmtx']; upm = fnt['head'].unitsPerEm
+    s = size / upm
+    w = text_width(fnt, text, size, tracking)
+    if anchor == 'm': x -= w / 2
+    elif anchor == 'r': x -= w
+    subs = []
+    cx = x
+    for i, ch in enumerate(text):
+        g = (gmap or {}).get(ch) or cmap.get(ord(ch))
+        if g is None: raise ValueError(f'missing glyph {ch!r}')
+        pen = OpsPen(gs)
+        tp = TransformPen(pen, (s, 0, faux_italic * s, -s, cx, y))
+        gs[g].draw(tp)
+        subs += pen.subs
+        cx += hmtx[g][0] * s + (tracking * size / 1000 if i < len(text) - 1 else 0)
+    return subs, w
+
+def rect_subs(x, y, w, h):
+    return [[('M', [(x, y)]), ('L', [(x + w, y)]), ('L', [(x + w, y + h)]), ('L', [(x, y + h)]), ('Z', [])]]
+
+def stroke_rect_subs(x, y, w, h, t):
+    return rect_subs(x, y, w, h) + rect_subs(x + t, y + t, w - 2 * t, h - 2 * t)
+
+def line_subs(x0, y0, x1, y1, t):
+    dx, dy = x1 - x0, y1 - y0; L = math.hypot(dx, dy); nx, ny = -dy / L * t / 2, dx / L * t / 2
+    return [[('M', [(x0 + nx, y0 + ny)]), ('L', [(x1 + nx, y1 + ny)]), ('L', [(x1 - nx, y1 - ny)]), ('L', [(x0 - nx, y0 - ny)]), ('Z', [])]]
+
+def arc_band_subs(cx, cy, r, a0, a1, t, n=48):
+    pts_o, pts_i = [], []
+    for k in range(n + 1):
+        a = math.radians(a0 + (a1 - a0) * k / n)
+        pts_o.append((cx + (r + t / 2) * math.cos(a), cy + (r + t / 2) * math.sin(a)))
+        pts_i.append((cx + (r - t / 2) * math.cos(a), cy + (r - t / 2) * math.sin(a)))
+    sub = [('M', [pts_o[0]])] + [('L', [p]) for p in pts_o[1:]] + [('L', [p]) for p in reversed(pts_i)] + [('Z', [])]
+    return [sub]
+
+def transform_subs(subs, sx, sy, tx, ty):
+    out = []
+    for s in subs:
+        out.append([(op, [(p[0] * sx + tx, p[1] * sy + ty) for p in pts]) for op, pts in s])
+    return out
+
+def to_pdf_ops(subs, H):
+    o = []
+    for s in subs:
+        for op, pts in s:
+            P = [(p[0], H - p[1]) for p in pts]
+            if op == 'M': o.append('%.4f %.4f m' % P[0])
+            elif op == 'L': o.append('%.4f %.4f l' % P[0])
+            elif op == 'C': o.append('%.4f %.4f %.4f %.4f %.4f %.4f c' % (*P[0], *P[1], *P[2]))
+            elif op == 'Z': o.append('h')
+    return '\n'.join(o)
+
+def to_svg_d(subs):
+    o = []
+    for s in subs:
+        for op, pts in s:
+            if op == 'Z': o.append('Z')
+            else: o.append(op + ' '.join('%.3f,%.3f' % p for p in pts))
+    return ''.join(o)
+
+def cmyk_to_rgb(c):
+    C, M, Y, K = [v / 100 for v in c]
+    return tuple(int(round(255 * (1 - min(1, v * (1 - K) + K)))) for v in (C, M, Y))
+
+class Layer:
+    def __init__(self): self.items = []
+    def add(self, subs, cmyk, eo=False, sw=0.0): self.items.append((subs, cmyk, eo, sw))
+
+def write_pdf(layer, W, H, bleed, path, k100=False):
+    import pymupdf as fitz
+    ops = []
+    for subs, c, eo, sw in layer.items:
+        cc = (0, 0, 0, 100) if k100 else c
+        ops.append('%.4f %.4f %.4f %.4f k' % tuple(v / 100 for v in cc))
+        if sw: ops.append('%.4f %.4f %.4f %.4f K %.4f w 1 j' % (*tuple(v / 100 for v in cc), sw))
+        ops.append(to_pdf_ops(subs, H))
+        ops.append(('B*' if eo else 'B') if sw else ('f*' if eo else 'f'))
+    doc = fitz.open(); pg = doc.new_page(width=W, height=H)
+    pg.draw_rect(fitz.Rect(0, 0, 1, 1), color=(0, 0, 0), width=0.1)
+    doc.update_stream(pg.get_contents()[0], ('q\n' + '\n'.join(ops) + '\nQ\n').encode())
+    pg.set_trimbox(fitz.Rect(bleed, bleed, W - bleed, H - bleed)); pg.set_bleedbox(pg.rect)
+    doc.save(path, garbage=3, deflate=True)
+
+def write_svg(layers, W, H, path, foil_rgb=(184, 146, 74)):
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}pt" height="{H}pt" viewBox="0 0 {W} {H}">']
+    for name, L, ov in layers:
+        out.append(f'<g id="{name}">')
+        for subs, c, eo, sw in L.items:
+            col = ov if ov else cmyk_to_rgb(c)
+            st = f' stroke="rgb{col}" stroke-width="{sw}" stroke-linejoin="round"' if sw else ''
+            out.append(f'<path fill="rgb{col}" fill-rule="{"evenodd" if eo else "nonzero"}"{st} d="{to_svg_d(subs)}"/>')
+        out.append('</g>')
+    out.append('</svg>')
+    open(path, 'w').write('\n'.join(out))
+
+########## FILE: infina.py
+import pymupdf as fitz, json
+p=fitz.open('/tmp/f3/in1221/1207_FRONT_2_foil_v04.pdf')[0]
+items=p.get_drawings()[0]['items']
+subs=[];cur=[];last=None
+for it in items:
+    k=it[0]
+    if k=='l': a,b=it[1],it[2]; seg=('l',[a,b])
+    elif k=='c': a,b=it[1],it[4]; seg=('c',[it[1],it[2],it[3],it[4]])
+    else: print('other',k); continue
+    if last is None or abs(a.x-last.x)>1e-3 or abs(a.y-last.y)>1e-3:
+        if cur: subs.append(cur)
+        cur=[]
+    cur.append(seg); last=b
+if cur: subs.append(cur)
+def bbox(s):
+    xs=[pt.x for _,ps in s for pt in ps]; ys=[pt.y for _,ps in s for pt in ps]; return min(xs),min(ys),max(xs),max(ys)
+keep=[s for s in subs if (lambda b: b[0]>55 and b[2]<215 and b[1]>40 and b[3]<82)(bbox(s))]
+print(len(subs),'subpaths, kept',len(keep))
+bb=[bbox(s) for s in keep]; X0=min(b[0] for b in bb);Y0=min(b[1] for b in bb);X1=max(b[2] for b in bb);Y1=max(b[3] for b in bb)
+print('INFINA bbox',X0,Y0,X1,Y1)
+out=[[ (k,[(pt.x-X0,pt.y-Y0) for pt in ps]) for k,ps in s] for s in keep]
+json.dump({'w':X1-X0,'h':Y1-Y0,'subs':out},open('/tmp/f3/w1221/infina.json','w'))
+
+########## FILE: layout_v2.py
+import json, sys
+sys.path.insert(0, '/tmp/f3/w1221')
+from vec import *
+
+FD = '/tmp/f3/fonts/'
+U = font(FD + 'Ubuntu-Regular.ttf'); UM = font(FD + 'Ubuntu-Medium.ttf'); UB = font(FD + 'Ubuntu-Bold.ttf')
+UMI = font(FD + 'Ubuntu-MediumItalic.ttf')
+CZ = font(FD + 'Cinzel[wght].ttf', 500)
+PF = font(FD + 'PlayfairDisplay[wght].ttf', 500)
+
+B = 9.0
+TW, TH = 252.0, 144.0
+W, H = TW + 2 * B, TH + 2 * B
+IVORY = (3, 6, 10, 0)
+PANEL = (6, 11, 18, 0)
+BLACK = (0, 0, 0, 100)
+GOLD_INK = (18, 33, 74, 8)
+T = 0.85
+FOIL = (0, 0, 0, 100)
+
+def X(x): return B + x
+def Y(y): return B + y
+
+def frame_and_arcs(L, color):
+    inset = 9.0
+    L.add(stroke_rect_subs(X(inset), Y(inset), TW - 2 * inset, TH - 2 * inset, T), color, eo=True)
+    rx, ty = X(TW - inset - T / 2), Y(inset + T / 2)
+    for r in (56.0, 31.0):
+        L.add(arc_band_subs(rx - r, ty + r, r, -90, 0, T), color)
+
+def infina(L, color, cx, top, cap_h):
+    d = json.load(open('/tmp/f3/w1221/infina.json'))
+    s = cap_h / d['h']
+    out = []
+    for sub in d['subs']:
+        segs = []
+        for i, (k, pts) in enumerate(sub):
+            if i == 0: segs.append(('M', [pts[0]]))
+            if k == 'l': segs.append(('L', [pts[1]]))
+            else: segs.append(('C', [pts[1], pts[2], pts[3]]))
+        segs.append(('Z', []))
+        out.append(segs)
+    w = d['w'] * s
+    L.add(transform_subs(out, s, s, cx - w / 2, top), color, eo=True, sw=0.2)
+    return w
+
+def runs_line(cmyk, runs, size, cx, yb):
+    tw = sum(text_width(f, t, size) for f, t in runs); x = cx - tw / 2
+    for f, t in runs:
+        subs, w = text_subs(f, t, size, x, yb); cmyk.add(subs, BLACK); x += w
+    return tw
+
+def build_front():
+    cmyk, foil = Layer(), Layer()
+    cmyk.add(rect_subs(0, 0, W, H), IVORY)
+    frame_and_arcs(foil, FOIL)
+    cx = X(TW / 2)
+    infina(foil, FOIL, cx, Y(20.5), 10.5)
+    yb = 39.0
+    subs, wa = text_subs(U, 'AESTHETICS', 6.0, cx, Y(yb), tracking=520, anchor='m'); cmyk.add(subs, BLACK)
+    ry = Y(yb) - 2.1
+    foil.add(line_subs(cx - wa / 2 - 24, ry, cx - wa / 2 - 6, ry, T), FOIL)
+    foil.add(line_subs(cx + wa / 2 + 6, ry, cx + wa / 2 + 24, ry, T), FOIL)
+    subs, wf = text_subs(CZ, 'FRIEND REFERRAL', 13.6, cx, Y(53.6), tracking=40, anchor='m'); foil.add(subs, FOIL, sw=0.2)
+    # shortened offer (her ask), 2 lines
+    l1 = runs_line(cmyk, [(U, 'Share the love! Give this card to a friend. When they')], 6.0, cx, Y(63.2))
+    l2 = runs_line(cmyk, [(U, 'spend '), (UB, '$300 or more'), (U, ', you’ll both receive '), (UB, '$50'), (U, '.')], 6.0, cx, Y(70.4))
+    print('offer lines', round(l1, 1), round(l2, 1))
+    py, ph = 76.0, 35.5
+    px0, gap = 13.0, 11.0
+    pw = (TW - 2 * px0 - gap) / 2
+    LNUM = {'5': 'five.lf', '0': 'zero.lf'}
+    for i, (lab, sub) in enumerate([('YOU GET', 'TOWARD YOUR NEXT TREATMENT'), ('YOUR FRIEND GETS', 'TOWARD THEIR TREATMENT')]):
+        x0 = X(px0 + i * (pw + gap)); pcx = x0 + pw / 2
+        cmyk.add(rect_subs(x0, Y(py), pw, ph), PANEL)
+        s1, _ = text_subs(UM, lab, 5.8, pcx, Y(py + 6.9), tracking=260, anchor='m'); cmyk.add(s1, BLACK)
+        s2, _ = text_subs(PF, "$50", 16.0, pcx, Y(py + 23.6), anchor='m', gmap=LNUM); foil.add(s2, FOIL, sw=0.2)
+        s3, _ = text_subs(UM, sub, 5.4, pcx, Y(py + 31.7), tracking=60, anchor='m'); cmyk.add(s3, BLACK)
+    foil.add(line_subs(cx, Y(py + 3), cx, Y(py + ph - 3), T), FOIL)
+    t = 'Present this card at your first appointment to enjoy your referral offer.'
+    subs, wp = text_subs(UMI, t, 6.0, cx, Y(123.6), anchor='m'); cmyk.add(subs, BLACK)
+    ry = Y(123.6) - 2.0
+    foil.add(line_subs(X(15), ry, cx - wp / 2 - 4, ry, T), FOIL)
+    foil.add(line_subs(cx + wp / 2 + 4, ry, X(TW - 15), ry, T), FOIL)
+    return cmyk, foil
+
+FP = '*Minimum spend of $300 required (pre-tax) • New clients only • Cannot be combined with other offers • Referral reward issued after the referred friend’s treatment is completed.'
+
+def build_back(fp_size=6.0):
+    cmyk = Layer()
+    cmyk.add(rect_subs(0, 0, W, H), IVORY)
+    frame_and_arcs(cmyk, GOLD_INK)
+    SH = 16.0   # both writing areas moved up together, design unchanged
+    for yb, lab in [(46.0 - SH, 'REFERRED BY (PATIENT NAME):'), (96.0 - SH, 'FRIEND’S NAME:')]:
+        subs, _ = text_subs(UM, lab, 7.6, X(22), Y(yb), tracking=220); cmyk.add(subs, BLACK)
+        cmyk.add(line_subs(X(22), Y(yb + 22), X(TW - 40), Y(yb + 22), 0.6), GOLD_INK)
+    words = FP.split(' ')
+    maxw = TW - 22 - 22
+    best = None
+    n = len(words)
+    for i in range(1, n - 1):
+        for j in range(i + 1, n):
+            if words[i] == '\u2022' or words[j] == '\u2022': continue
+            ls = [' '.join(words[:i]), ' '.join(words[i:j]), ' '.join(words[j:])]
+            m = max(text_width(U, t, fp_size) for t in ls)
+            if best is None or m < best[0]: best = (m, *ls)
+    print('back fineprint', fp_size, 'pt, widths', [round(text_width(U, t, fp_size), 1) for t in best[1:]], 'max', maxw)
+    assert best[0] <= maxw
+    y = 112.6
+    for ln in best[1:]:
+        subs, _ = text_subs(U, ln, fp_size, X(22), Y(y)); cmyk.add(subs, BLACK); y += 6.7
+    return cmyk, best[1:]
+
+########## FILE: plates_v2.py
+import sys; sys.path.insert(0,'/tmp/f3/w1221')
+from layout_v2 import *
+cm, fo = build_front(); bk, fpl = build_back(6.0)
+P='PP-2026-1221_'
+write_pdf(cm, W, H, B, P+'FRONT_1-CMYK_v02.pdf')
+write_pdf(fo, W, H, B, P+'FRONT_2-RAISED-FOIL-GOLD-K100_v02.pdf', k100=True)
+write_pdf(bk, W, H, B, P+'BACK_1-CMYK_v02.pdf')
+write_svg([('CMYK',cm,None),('RAISED-FOIL-GOLD',fo,(176,138,62))], W, H, P+'FRONT_master_v02.svg')
+write_svg([('CMYK',bk,None)], W, H, P+'BACK_master_v02.svg')
+write_svg([('RAISED-FOIL-GOLD',fo,(0,0,0))], W, H, P+'FRONT_2-RAISED-FOIL-GOLD-K100_v02.svg')
+print(fpl)

@@ -1,0 +1,148 @@
+# PP-2026-0872 commons (UNK-23/24/28/30/32) plates v03 -> v04 (Plate Room, 23 Nov 2026 ~23:30 UTC). Ticket 882630e3 part 2.
+# Same fixes as UNK-33 v04: 1 colour lift for soft-touch · 2 grey keylines -> rich black · 3 raised-UV frame 0.2 mm off the art,
+# symmetric, no overlap · 5 stars -> solid paper-white (no screened K tints), glow bitmaps -> vector circles · back transmission cyan brighter.
+import pikepdf, numpy as np, json, math, zlib, sys
+from pikepdf import Name, Operator as Op
+from PIL import Image, ImageCms
+U_PER_MM = 72 / 25.4 * 10
+GAP = 0.2 * U_PER_MM
+ART = (217.5, 427.5, 1762.5, 2482.5)
+UV_W = 20.0
+RICH = [0.599609, 0.399902, 0.399902, 1]
+FOG = ImageCms.getOpenProfile('/usr/share/texlive/texmf-dist/tex/generic/colorprofiles/FOGRA39L_coated.icc')
+LAB = ImageCms.createProfile('LAB')
+T1 = ImageCms.buildTransform(FOG, LAB, 'CMYK', 'LAB', renderingIntent=0)
+T2 = ImageCms.buildTransform(LAB, FOG, 'LAB', 'CMYK', renderingIntent=0)
+n = float
+
+def white_stars(ops, rep, stop_at=None):
+    out = list(ops); cnt, dmin, lighter = 0, 9, 0
+    end = len(ops) if stop_at is None else stop_at
+    for i in range(end):
+        o, op = ops[i]
+        if str(op) == 'k' and len(o) == 4 and n(o[0]) == n(o[1]) == n(o[2]) == 0 and 0 < n(o[3]) < 1:
+            j = i + 1; xs, ys, kinds = [], [], []
+            while j < len(ops) and str(ops[j][1]) in ('m', 'c', 'l', 'h', 'v', 'y'):
+                v = [n(x) for x in ops[j][0]]; xs += v[0::2]; ys += v[1::2]; kinds.append(str(ops[j][1])); j += 1
+            if not xs: continue
+            w, h = (max(xs) - min(xs)) / U_PER_MM, (max(ys) - min(ys)) / U_PER_MM
+            star = kinds.count('m') == 1 and 'l' not in kinds and kinds.count('c') in (4, 8) and 0.8 < (w / max(h, 1e-6)) < 1.25 and max(w, h) < 1.0
+            if star: out[i] = ([0, 0, 0, 0], Op('k')); cnt += 1; dmin = min(dmin, w, h)
+            else: out[i] = ([0, 0, 0, round(n(o[3]) * 0.8, 4)], Op('k')); lighter += 1
+    rep['tints_lightened_20pct'] = rep.get('tints_lightened_20pct', 0) + lighter
+    return out, cnt, round(dmin, 3)
+
+def glow_to_vector(page, ops):
+    out, cnt = [], 0
+    xo = page.Resources.get('/XObject', {})
+    for o, op in ops:
+        if str(op) == 'Do' and str(o[0]) in xo and int(xo[str(o[0])].Width) < 100:
+            im = np.array(pikepdf.PdfImage(xo[str(o[0])]).as_pil_image()).astype(int)
+            core = (im[:, :, 3] < 60).sum()
+            r = math.sqrt(core / math.pi) / im.shape[1]; k = 0.5523; c = 0.5
+            path = [([c + r, c], Op('m')), ([c + r, c + k * r, c + k * r, c + r, c, c + r], Op('c')),
+                    ([c - k * r, c + r, c - r, c + k * r, c - r, c], Op('c')), ([c - r, c - k * r, c - k * r, c - r, c, c - r], Op('c')),
+                    ([c + k * r, c - r, c + r, c - k * r, c + r, c], Op('c'))]
+            out += [([], Op('q')), ([0, 0, 0, 0], Op('k'))] + path + [([], Op('f')), ([], Op('Q'))]
+            cnt += 1; continue
+        out.append((o, op))
+    return out, cnt
+
+def boost_image(xobj, rep, place_w_in):
+    im = pikepdf.PdfImage(xobj).as_pil_image(); assert im.mode == 'CMYK'
+    if str(xobj.get('/Filter')) == '/DCTDecode': im = Image.fromarray(255 - np.array(im), 'CMYK')
+    ppi = im.width / place_w_in; rep['art_px_v03'] = [im.width, im.height]; rep['art_ppi_v03'] = round(ppi)
+    if ppi > 620:
+        nw = int(round(place_w_in * 600)); nh = int(round(im.height * nw / im.width))
+        im = Image.fromarray(np.stack([np.array(Image.fromarray(np.array(im)[:, :, c]).resize((nw, nh), Image.LANCZOS)) for c in range(4)], 2), 'CMYK')
+    rep['art_px_v04'] = [im.width, im.height]; rep['art_ppi_v04'] = round(im.width / place_w_in)
+    Lraw = np.array(ImageCms.applyTransform(im, T1))
+    Ls = Lraw[:, :, 0].astype(np.float32) / 255 * 100
+    a = Lraw[:, :, 1].view(np.int8).astype(np.float32); b = Lraw[:, :, 2].view(np.int8).astype(np.float32)
+    Ln = 100 * (Ls / 100) ** 0.90; wgt = np.clip((Ls - 12) / 20, 0, 1); Ln = Ls + (Ln - Ls) * wgt
+    sa = np.clip(np.round(a * 1.18), -128, 127).astype(np.int8).view(np.uint8)
+    sb = np.clip(np.round(b * 1.18), -128, 127).astype(np.int8).view(np.uint8)
+    cm = ImageCms.applyTransform(Image.fromarray(np.stack([np.clip(np.round(Ln / 100 * 255), 0, 255).astype(np.uint8), sa, sb], 2), 'LAB'), T2)
+    arr = np.array(cm).astype(np.float32); tac = arr.sum(2) / 2.55; over = tac > 320
+    if over.any(): arr[over, :3] *= ((320 - arr[over, 3] / 2.55) / np.maximum(arr[over, :3].sum(1) / 2.55, 1))[:, None]
+    cm = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), 'CMYK')
+    rep['art_tac_max'] = [round(float((np.array(im).astype(np.float32).sum(2) / 2.55).max())), round(float((np.array(cm).astype(np.float32).sum(2) / 2.55).max()))]
+    l1 = np.array(ImageCms.applyTransform(cm, T1))
+    rep['art_mean_L'] = [round(float(Ls.mean()), 1), round(float(l1[:, :, 0].mean() / 2.55), 1)]
+    rep['art_mean_chroma'] = [round(float(np.hypot(a, b).mean()), 1), round(float(np.hypot(l1[:, :, 1].view(np.int8).astype(np.float32), l1[:, :, 2].view(np.int8).astype(np.float32)).mean()), 1)]
+    xobj.write(zlib.compress(np.array(cm).tobytes(), 6), filter=Name.FlateDecode)
+    for k in ('/Decode', '/DecodeParms'):
+        if k in xobj: del xobj[k]
+    xobj.Width = cm.width; xobj.Height = cm.height
+    xobj.ColorSpace = Name.DeviceCMYK; xobj.BitsPerComponent = 8
+
+def frame_rect():
+    off = GAP + UV_W / 2
+    x0, y0, x1, y1 = ART[0] - off, ART[1] - off, ART[2] + off, ART[3] + off
+    return [x0, y0, x1 - x0, y1 - y0]
+
+def replace_uv_frame(ops, fr, rep):
+    new, i, done = [], 0, 0
+    while i < len(ops):
+        o, op = ops[i]
+        if str(op) == 'cm' and [round(n(x), 3) for x in o] == [1, 0, 0, -1, 0, 0] and i + 1 < len(ops) and str(ops[i + 1][1]) == 'm' and abs(n(ops[i + 1][0][0]) - 202.5) < 0.1:
+            j = i + 1; pts = []
+            while str(ops[j][1]) in ('m', 'l', 'h'): pts += [[n(v) for v in ops[j][0]]] if ops[j][0] else []; j += 1
+            assert str(ops[j][1]) == 'S'
+            xs = [p[0] for p in pts]; ys = [-p[1] for p in pts]
+            rep['uv_frame_centre_v03'] = [round(min(xs), 2), round(min(ys), 2), round(max(xs), 2), round(max(ys), 2)]
+            rep['uv_inner_gap_v03_mm'] = {'left': round((ART[0] - (min(xs) + UV_W / 2)) / U_PER_MM, 3), 'right': round(((max(xs) - UV_W / 2) - ART[2]) / U_PER_MM, 3),
+                                          'bottom': round((ART[1] - (min(ys) + UV_W / 2)) / U_PER_MM, 3), 'top': round(((max(ys) - UV_W / 2) - ART[3]) / U_PER_MM, 3)}
+            new += [([1, 0, 0, 1, 0, 0], Op('cm')), (fr, Op('re')), ([], Op('S'))]; i = j + 1; done += 1; continue
+        new.append((o, op)); i += 1
+    assert done == 1, done
+    return new
+
+def run(code, src_dir, out_dir):
+    rep = {'design': 'UNK-%s' % code}
+    OUT = out_dir + '/PP-2026-0872_UNK-%s_%%s_v04.pdf' % code
+    S = lambda s: '%s/u%s_%s.pdf' % (src_dir, code, s)
+    fr = frame_rect()
+    # FRONT_1 CMYK
+    pdf = pikepdf.open(S('F1')); pg = pdf.pages[0]; ops = pikepdf.parse_content_stream(pg)
+    xo = pg.Resources.XObject
+    art_name = max(xo.keys(), key=lambda k: int(xo[k].Width))
+    art_idx = next(i for i, (o, op) in enumerate(ops) if str(op) == 'Do' and str(o[0]) == art_name)
+    place_w = n(ops[art_idx - 1][0][0]) / 10 / 72 if str(ops[art_idx - 1][1]) == 'cm' else None
+    ops, rep['front_stars_white'], rep['front_star_min_d_mm'] = white_stars(ops, rep, stop_at=art_idx)
+    ops, rep['front_glow_to_vector'] = glow_to_vector(pg, ops)
+    new, kl = [], []
+    for o, op in ops:
+        if str(op) == 'K' and len(o) == 4 and n(o[0]) == n(o[1]) == n(o[2]) == 0 and round(n(o[3]), 2) in (0.43, 0.82):
+            kl.append(round(n(o[3]), 3)); new.append((RICH, Op('K'))); continue
+        new.append((o, op))
+    rep['keylines_to_rich_black'] = kl
+    pg.Contents = pdf.make_stream(pikepdf.unparse_content_stream(new))
+    boost_image(xo[art_name], rep, place_w)
+    pdf.save(OUT % 'FRONT_1-CMYK', compress_streams=True)
+    # FRONT_2 raised UV frame
+    pdf = pikepdf.open(S('F2')); pg = pdf.pages[0]; ops = pikepdf.parse_content_stream(pg)
+    pg.Contents = pdf.make_stream(pikepdf.unparse_content_stream(replace_uv_frame(ops, fr, rep)))
+    pdf.save(OUT % 'FRONT_2-RAISED-UV-K100', compress_streams=True)
+    rep['uv_frame_rect_v04'] = [round(v, 2) for v in fr]; rep['uv_inner_gap_v04_mm'] = round(GAP / U_PER_MM, 3); rep['uv_width_mm'] = round(UV_W / U_PER_MM, 3)
+    # BACK_1 CMYK
+    pdf = pikepdf.open(S('B1')); pg = pdf.pages[0]; ops = pikepdf.parse_content_stream(pg)
+    ops, rep['back_stars_white'], rep['back_star_min_d_mm'] = white_stars(ops, rep)
+    ops, rep['back_glow_to_vector'] = glow_to_vector(pg, ops)
+    new, cy = [], 0
+    for o, op in ops:
+        if str(op) in ('k', 'K') and len(o) == 4 and [round(n(x), 3) for x in o] == [0.75, 0, 0.12, 0]:
+            new.append(([0.90, 0, 0.10, 0], op)); cy += 1; continue
+        new.append((o, op))
+    rep['back_cyan_C75Y12_to_C90Y10'] = cy
+    pg.Contents = pdf.make_stream(pikepdf.unparse_content_stream(new))
+    pdf.save(OUT % 'BACK_1-CMYK', compress_streams=True)
+    # BACK_2 raised UV: geometry unchanged, re-issued as v04
+    pikepdf.open(S('B2')).save(OUT % 'BACK_2-RAISED-UV-K100', compress_streams=True)
+    return rep
+
+if __name__ == '__main__':
+    src, out = sys.argv[1], sys.argv[2]
+    reps = [run(c, src, out) for c in ('23', '24', '28', '30', '32')]
+    json.dump(reps, open(out + '/commons_v04_report.json', 'w'), indent=1)
+    print(json.dumps(reps, indent=1))

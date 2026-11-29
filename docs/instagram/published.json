@@ -1,0 +1,4 @@
+{
+ "note": "Written by the daily Instagram publisher (one small file so it never rewrites the big queue). Each entry = a queue item that went live. The Thursday weekly run merges these into queue.json and empties the list.",
+ "published": []
+}

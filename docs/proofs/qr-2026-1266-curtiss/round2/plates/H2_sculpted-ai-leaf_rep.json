@@ -1,0 +1,21 @@
+{
+ "black_pct": 16.8,
+ "black_pct_before_cleanup": 17.1,
+ "knock_mm": {
+  "p5": 0.2,
+  "median": 0.26
+ },
+ "foil_mm": {
+  "p5": 0.3,
+  "median": 0.55
+ },
+ "rules": {
+  "min_knock_mm": 0.16,
+  "min_foil_mm": 0.15,
+  "island_mm2": 0.08,
+  "ink": false
+ },
+ "name": "Sculpted leaf, more cut",
+ "build": "N5 crease network (connected, >=1 mm) + sculpted texture die, one strike; 0.5 mm crease-free band at the cut",
+ "version": "v2 17 Oct QA fixes"
+}
