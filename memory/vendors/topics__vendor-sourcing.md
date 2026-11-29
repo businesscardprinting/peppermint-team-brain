@@ -1,0 +1,31 @@
+---
+name: vendor-sourcing
+description: Austin's general stance on choosing and growing Print Peppermint's production vendors worldwide; read when sourcing, RFQs to many vendors or picking a vendor for a job come up
+sources: [cowork]
+---
+- [stated] No vendor lock-in or country preference: a vendor wins on price, quality, communication and reasonable turnaround; producing close to the customer's location is ideal but not always feasible
+- [stated] Open to vendors anywhere (Asia/Alibaba, India, Sri Lanka, Mexico, Eastern and Southern Europe, Middle East, South America) and to US trade printers in low-wage regions (e.g. Alabama, Arkansas, the Carolinas, rural areas)
+- [stated] Print Peppermint is not an ASI member
+- [stated] Wants to keep growing the vendor network through automated agentic RFQ outreach and follow-up to many vendors at once, with replies brought back into a comparison table assessing opportunity, profit, margin and pros/cons per vendor
+- [stated] Deciding a project is not a good fit (too much risk) is a valid outcome of that comparison
+- [stated] Has no exclusivity contract with Hank; accepts Hank may be offended by alternative sourcing ("that's business") — see [[hank]], [[factory-direct]]
+- [stated] Rarely does promotional products (e.g. branded pens) and doesn't much like promo work (Oct 2026)
+- [stated] Wants every vendor quote request to ask which paper brands (e.g. Hyacinth) and foil brands (e.g. Chenhui) the factory can easily buy, whether they'd substitute something different, and if so how to get their sample books (Oct 2026)
+- [stated] Usually ships overseas production by DHL Express for short transit (US customers already wait long); open to other carriers if stable, reliable, fairly quick and reasonably priced
+- [stated] Expects vendor quotes within 24–48 hours (Oct 2026); doesn't want regions like Mexico or Turkey left out of multi-vendor RFQ rounds
+- [stated] Finds Chinese vendors prefer repetitive work and resist small, creative/fiddly custom jobs; wants agents to push back and remind long-term vendors of the yearly relationship (Oct 2026)
+- [stated] Estimates Print Peppermint's yearly vendor payments at roughly $100k–300k, likely $500k+ this year or next as site volume grows (Oct 2026)
+- [stated] Every vendor RFQ, to any vendor, must include a visual (raster 2D proof, Nano Banana production render, or a simple made-up diagram) even if art isn't finished; print-ready vectors not needed. Chinese vendors need the build spelled out in exact detail to avoid misunderstanding (Oct 2026)
+- [stated] (Oct 2026) Has ~100 vendors pitching and little time for vendor calls; new vendors should impress over email and WhatsApp first, start by quoting a few of our spec projects, then one paid test order judged equally on quality, pricing, turnaround and communication
+- [stated] Model pitched to overseas partners: small orders produced daily, bundled and shipped every ~2 weeks to the Detroit warehouse, then reboxed and reshipped there
+- [stated] (Oct 2026) Vendors who ask for a call get a no: questions by email, then the price. Pitches Peppermint to vendors as a reseller, so long-term business needs a good price, good communication, quality, and flexible/creative production methods; vendors must never address him as "bro" or "sir"
+- [stated] (Oct 2026) Wants to deal directly with manufacturers only, not traders or agents; fine to write RFQs and chat with factories in Chinese (WeChat/WhatsApp); open to signing a one-year exclusivity agreement with a factory that proves itself; open to hiring a part- or full-time local agent in China (~$30–40k/yr) instead of relying on a broker like Hank
+- [stated] (Oct 2026) Emails to Chinese vendors: always Chinese first, English below. Fine to test a new vendor's first job on a real paying client order (if it fails, move to the next vendor); uses own Peppermint-branded calibration cards when he wants to test finishes, colours or combinations and push a factory's limits, since own samples cost us the money
+- [stated] (22 Oct 2026) Wants every vendor Peppermint is in communication with to sign an NDA + non-compete so they can't steal customers; fine sharing customer artwork unblurred in RFQs
+- [stated] (22 Oct 2026) Wants an RFQ / vendor-quote management section in the Lovable admin to compare many vendor offers per project and pick a vendor quickly
+- [stated] (26 Oct 2026) Wants to start getting quotes from the South Korean shops found via the Fast Printing (fastprinting.com) vendor hunt, alongside Hank and the newer vendors
+- [stated] (Nov 2026) Looking for a Canadian trade printer / reseller program for raised foil (Scodix-style) business cards, because 4over orders shipped into Canada incur high import fees; the vendor must sell holographic raised foil
+- [stated] (Nov 2026) Finds Chinese vendors tend to promise a deadline they know they can't hit; on time-sensitive jobs wants RFQs to push hard on the date, and happily pays a premium for express production/DHL (never sea) to make it
+- [stated] (3 Nov 2026) Plans in the coming weeks to sign up with more API-based trade printers, even if rarely used, to get out of binds — e.g. a client who does everything with Peppermint via Hank but has one quirky item that doesn't make sense to make in China, so it's done in the US instead
+- [stated] (4 Nov 2026) Vendor RFQs must ask vendors to reply by email only, not WhatsApp, because WhatsApp replies break the audit trail when he later asks Claude for a full audit; fine for agents to fill vendor web contact forms when a vendor has no email
+- [stated] (12 Nov 2026) Buys from US vendors (e.g. Gold Image) on a trade/reseller account with a discount, and has them drop-ship blind to the client with Peppermint's name and the Clinton Township, MI return address; fine for a vendor to charge state sales tax instead of requiring a resale certificate

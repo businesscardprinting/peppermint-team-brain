@@ -1,0 +1,43 @@
+---
+name: pp-ai-estimator
+description: Austin's front-end AI estimator / Tangible idea for Print Peppermint — now evolving into a chat-first Studio V3 art-director agent and a possible spin-off; read when Tangible, Studio V3, Artie or the $1B scaling plan comes up
+sources: [backfill, cowork]
+aliases: [tangible.ai, Tangible, Studio V3, Artie, $1B ladder]
+---
+- [stated] Produced a detailed PRD for a front-end AI estimator for Print Peppermint (concept: a print industry quoting agent, "tangible.ai")
+- [stated] Explored alongside a broader strategic business planning conversation on AI venture concepts, including a spiritual practitioner business tool concept ("essence.ai")
+- [stated] Wants a Studio V3: a chat-based, agentic front end where a persona art-director agent (working name "Artie"/"Mortimer") designs, renders, prices (100–5,000) and checks out customers, then hands off to the Recraft vector tool; first as a secret-URL test not linked from the live site
+- [stated] Sees it as a possible spin-off (Tangible.ai / Tangible.press) licensed via MCP/API with token credits to print shops, design studios and agencies
+- [stated] Ambition to scale Print Peppermint/Tangible from ~$100k toward $1M, $10M, $100M and $1B; says he is ready to "pull the trigger" and open to running it from a dedicated kickoff chat in the Peppermint project
+- [stated] Wants the conversational quote request form and Studio V3 merged into one cohesive agent (master pressman + art director + designer + brand manager) with near-zero-touch automation; as of 2026-09-30 says he's ready to start V3 dev work
+- [stated] Had been privately beta-testing "Studio Next" (not on the front end); wants "start a similar project" buttons site-wide that seed the Studio with case-study/material-library references
+- [stated] 2026-09-30: chose the name "Gus" for the V3 studio agent (for now); decided to keep the Studio Next engine, replace its screen with the Gus chat, and stop building Studio v2
+- [stated] Wants Gus to balance production accuracy with not halting sales over rigid rule checklists (founder's view, not an obsessive tweaker), and never render things Peppermint can't produce
+- [stated] 2026-10-01: approved a warm Gus persona (grumpy pressman only in the physics/risk side); Gus may say it's AI built on the founder's experience, the team's creative work and project history
+- [stated] Prefers quoting one all-in price (design, shipping, tax baked in); 2026-10-01 decided to keep the design fee baked in; main goal is conversion, decided by long-term data rather than emotion
+- [stated] 2026-10-01: wants the Gus studio live on the public frontend ASAP, replacing Studio v1, accepting that customers feel the growing pains; wants monitoring agents watching real usage for fast bug fixes
+- [stated] Doesn't want to use the name "Gus" for the marketplace/branded rollout (another company's AI already uses it); fine for the test; likes "Artie" somewhat; wants a name shortlist between a letterpress-loft hipster and a wedding-stationery Pinterest girl
+- [stated] Wants a curated reference bank (Pinterest/web-scraped typography, logos, monograms, patterns, textures) as a foundational V3 feature, plus later a market-comps pricing archive (phase 2)
+- [stated] Open to paying for licensed fonts to fix bland Studio typography, but parked it for later
+- [stated] Wants material names normalized: one canonical material with merged aliases (e.g. soft touch = suede = velvet laminate), no duplicate labels
+- [stated] Happy to disclose AI use (small tag on autonomous messages/quotes)
+- [stated] Sees Pinterest as the top design-inspiration source for Peppermint's vibe; finds the live Studio typography bland and wants it to stop reinventing customers' logos
+- [stated] Wants a separate chat for competitor research (Moo, Vistaprint, Jukebox, Silk Cards Pro) to find gaps and adjust messaging/pricing
+- [stated] 2026-10-01: dropped the "Gus" persona; the customer-facing studio is now "Peppermint Studio" (no named character) with the real Peppermint logo/pinwheel kept on screen and a clear way back to the main site so users aren't trapped
+- [stated] 2026-10-01: put Studio v1 back live on /studio while the new studio is beta-tested privately on an unlinked URL until he's ready to switch
+- [stated] 2026-10-02: decided the new Peppermint Studio is ready and put it live on the public /studio, replacing v1; happy to do live user testing on real customers; wants token-efficient agent monitoring, but keeps the kill switch (back to v1) as his own call
+- [stated] 2026-10-03: for Peppermint Studio, the moody product photo is "the money shot" that sells; the flat 2D proof is secondary and can come after the customer picks or pays for a direction (then a human or robot designer rebuilds the print file); wants front + back in one shot plus macro/three-quarter angles
+- [stated] Wants Studio's taste to blend a grumpy master pressman, a boutique stationery designer and a snobby agency art director, but profit-minded and built to scale; minimalism isn't right for every brand
+- [stated] Sees Peppermint Studio as core to the whole business model and is betting heavily on it; offers to grade past sessions as the human taste judge
+- [stated] 2026-10-03: weighing whether to rename "Studio" (floated Tangible or Material) before an expected big traffic surge, wanting any rename done before then
+- [stated] 2026-10-03: too busy to hand-grade Studio sessions; wants an automated grading system encoding his taste rather than relying on founder feedback; thinks the V1 Studio renders were pretty good and wants them kept reviewable (customers call to quote V1 concepts from their profile)
+- [stated] 2026-10-04: unhappy with live V3 Studio designs/flat proofs/photos (likes its look, conversation, questions, specs, price, references); chose photo-first (image model designs and shoots, like V1) as the engine, and will flip /studio back to V1 before Monday if it isn't producing results; wants the quality checker less strict and, when it does fail a design, to tell the customer honestly
+- [stated] Wants Claude to run its own Studio testing loop (talk to the live V3 front end, capture renders, have checker agents grade them) on creativity, uniqueness, accuracy, not looking AI, no hallucination, text fidelity, material accuracy, texture and lighting
+- [stated] 2026-10-05: Studio photo house look = "floating black", moody lighting (not black stone every time); print objects presented sculpturally (flat cards stood on edge to show thickness), camera angle varies by product type; chosen chips/answers must always be honoured
+- [stated] 2026-10-05: approved a private recursive Studio learning loop (generator + grader + tweaker) run by Claude, plus ~$150 for a phase 2 backend run; calls it mission-critical
+- [stated] Wants human render graders to be people with good taste: himself and Bailey, maybe Tom and the designers, not the order processor; humans grade two things: form & function (production-accurate) and creative & inspiring
+- [stated] Owns the full Pangram Pangram font series and is willing to spend on premium fonts to fix Studio typography
+- [stated] 2026-10-06: keeping Studio V1 live for now ("worked for several hundred people… performs fairly consistently"); wants V1's concept brain/logic merged into the V3 conversational UI, pushed live only once perfected; wants the V1 spec pill chips removed as inaccurate
+- [stated] 2026-10-11: main V3 Studio focus is generating content for the /inspiration (explore) page and an emotional, captivating loop that makes people want to buy or quote right away; wants it shareable, viral, sticky and addictive for brides-to-be, designers, pattern makers, typographers and photographers; thinks the V3 render brain had too many rigid rules and wants a fast, highly creative "curator" of material/finish/PMS/print-method combinations instead
+- [stated] 2026-10-14: told Claude to turn the "curator" Studio brain on for all live customers and do live user testing on real customers, since he's too busy to test it himself
+- [stated] 2026-10-18: wants to lock down one or more .ai domains for the spin-off; envisions it as a subscription, turnkey agentic print-master AI (quoting, proofing, print-ready files, revisions, vendor submission, shipping, plus the Studio digital-proof renders) for designers, agencies, print brokers, resellers and print shops of all sizes; floated "Russell" or "Gus" as the print-master persona name

@@ -1,0 +1,35 @@
+---
+name: brand-assets
+description: Print Peppermint logo and visual-asset rules Austin stated; read before any image, video or design work that shows the brand mark.
+sources: [cowork]
+---
+- [stated] Always use Print Peppermint's real logo mark (coral pinwheel with six curved arms; vector at printpeppermint.com/favicon.svg), never a generic asterisk placeholder; he can supply SVG/EPS on request.
+- [stated] For brand videos he prefers hyperrealistic product photos (like the product portfolio images) over AI-animated video clips, which he finds too "AI" and off-brand.
+- [stated] Has an ElevenLabs Pro account; using his own cloned voice ("Austin Mellow") for VO for now, may make a better one later.
+- [stated] Wants all storefront product images in the dark, moody house style (black slate plinth), not bright light backgrounds; prefers real customer work/real logos (or the real Peppermint logo) over AI-looking images, and doesn't want people blurred out in photos.
+[line removed: personal]
+- [stated] Decided (5 Oct 2026) to install the free stack across the whole site and app: Fraunces (headlines/accent italic), Instrument Sans (body), M PLUS Rounded 1c (buttons/chips/UI), DM Mono (numbers/specs)
+- [stated] Wants to stop calling the company "Print Peppermint" and just call it "Peppermint" — applies to video scripts/VO now and in all future ones (Oct 2026)
+- [stated] Every proof version or file prepared and delivered to a client must carry the actual Peppermint logo; never generic templates or unbranded proofs (Oct 2026). (7 Nov 2026) Reaffirmed: every 2D proof, whether made in Claude or on the Lovable site, uses the current site wordmark (coral mark over the "i"); Austin supplied it as peppermint-wordmark-site-dark.svg. (10 Nov 2026) Reminded again: always use the newest logo version on 2D proofs and anything client-facing (source: the website, or he can upload it)
+- [stated] Bar for every image on the site: it must impress a snooty Pentagram-style NY art director, an SF tech nerd, a young millennial Etsy/Pinterest stationery designer who grows into running her own letterpress shop (Swell Press-type), and the grumpy offset pressman, who cares about production accuracy (registration, clean guillotine cuts, foil/deboss done right). Images should be production-feasible, educational and emotional, with texture, restraint and sophistication (Oct 2026)
+- [stated] Likes Geist and Instrument Sans as the site's fonts for now; until premium fonts are bought they shouldn't be abandoned for Helvetica or a generic sans-serif (Oct 2026)
+- [stated] Loves the tagline "Very particular printing" (from the Very Particular Printing video series); plans to keep it and pepper it around the website, and may use the videos on the site. Says it fits him: he's very detail-obsessed about paper, foil and colour (Oct 2026)
+- [stated] Wants to try a grey-chrome + single coral-signal colour scheme (TE-inspired) for the website's light mode, with a compatible dark mode that pairs with it (Oct 2026)
+- [stated] Wants varied photo treatments ("plates") across the site so product images don't all look the same; site product images can now use several set-ups, not only the black-slate shot; he personally reviews test renders before anything goes live, and thinks formal A/B testing of image treatments is likely overkill (Oct 2026)
+- [stated] Likes a house build-code system for products (two letters for the process + thickness in pt, e.g. HF-32, LP-48), always shown next to plain product names (Oct 2026)
+- [stated] Logo came from Pavlo Visuals' 2025 rebrand (designer Calvin): Peppermint chose the swirl icon, wordmark set in Oldschool Grotesk (Oct 2026)
+- [stated] Brand coral was originally Pantone Living Coral (a Colour of the Year, ~2019); coral has long been hard to match across CMYK process and Pantone spot; current colours are open for discussion, not final (Oct 2026)
+- [stated] Wants to build an extensive Peppermint brand guide (logo, typography, colour in CMYK/RGB/hex/PMS, all print + digital media) at Pentagram / top SF agency level, not a generic template; the site relaunch moved to Lovable in March 2026 (Oct 2026)
+- [stated] Exploring his own handwriting as a brand element (possible custom font, hand notes on the site); sees handwriting as a person's "social DNA" (Oct 2026)
+- [stated] On light-mode layouts (e.g. email templates), use the regular light-mode logo (black wordmark + coral icon), not the white logo on a black background (Oct 2026)
+- [stated] Option images in a product configurator (e.g. paper choices) must look like one shoot: same zoom, orientation and light; paper tiles should be macro enough to show each paper's real texture, without distracting finishes like spot UV (Oct 2026)
+- [stated] (Oct 2026) Approved a wordmark-led logo: swirl as the i-dot, e–p connector and the t flick; fine moving away from the icon-in-front lockup; wants the e kept readable (not reading as an o)
+- [stated] (Oct 2026) Prefers a red accent colour over the tan/gold on the current site; prefers a lighter, uniform line weight for the site's icon set
+- [stated] (Oct 2026) Believes the swirl icon's slight asymmetry was intended by the designer. Wants it kept, not "trued" to even arms.
+- [stated] (20 Oct 2026) Use the new peppermint wordmark (asterisk swirl as the dot of the i) in all newly rendered videos, incl. an intro/outro animation of the swirl landing as the i-dot; older videos don't need re-rendering; icon-front lockup only if clearly better for the use
+- [stated] (24 Oct 2026) Agreed to warm the brand coral a bit; doesn't want it deeper or darker red. Likes coral, black and white used together, and wants different storefront button styles for different jobs (e.g. buying vs AI actions). Finds foil-sheen button effects too common on AI sites now
+- [stated] (3 Nov 2026) Wants on-screen text in Peppermint videos set in the website's own fonts, for consistency with the site
+- [stated] (7 Nov 2026) HARD RULE, frustrated it keeps being forgotten: every customer product render (quote/proof renders included) uses the house set: black, moody stone plinth look. Never adapt the set to the customer's brand (e.g. no cream/spa stone for a med-spa client).
+- [stated] (12 Nov 2026) The new logo looks great on the proof template but should be smaller there; it was "a little dominating". Keep the Peppermint logo on proofs modest, not overpowering the customer's artwork
+- [stated] (24 Nov 2026) Proof sheets' own labels/headers (not the customer's design) should use Peppermint's website brand fonts, to keep proofs on brand
+- [stated] (24 Nov 2026) Frustrated the old logo keeps getting used: always take the logo from the website header (repo businesscardprinting/peppermint, public/brand/peppermint-wordmark-dark.svg / -light.svg, viewBox 1000.6 × 186.28, coral swirl over the i) and the site's own fonts (PP Kyoto Light headlines, PP Air body, PP Air Mono labels; files in src/assets/fonts/brand/) for anything made for the team or customers

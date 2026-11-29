@@ -1,0 +1,27 @@
+---
+name: art-director-vector-tool
+description: Austin's experiment to build an AI art-director vector design tool (Claude + Recraft MCP) for Print Peppermint logo creation and rebuilding bad customer files; read when this project comes up
+sources: [cowork]
+aliases: [AI vector design tool, Recraft pipeline, art director AI]
+---
+- [stated] Austin is building an AI-driven art director / vector design tool connecting Claude to the Recraft MCP, aimed at replacing much of a human designer's work
+- [stated] Two use cases: designing from scratch (including logos) for customers with no design, and rebuilding low-quality customer files (ChatGPT renders, website JPEGs) as layered vectors with masks per print finish
+- [stated] Preferred rebuild flow: Nano Banana cleans/redraws black on white at 2K–4K, then Recraft vectorizes and removes background/white islands
+- [stated] Plan: validate internally first as a node-style workflow, then possibly build into the Lovable site, a standalone app, or a new brand to license to print houses, designers and agencies (phase two)
+- [stated] Has a Recraft account
+- [stated] Goal is zero-human, zero-touch output from day one; designers step in only when something truly needs changing
+- [stated] Clients don't need font files: logo lettering can be delivered as outlined vector like custom hand-lettering; Pangram Pangram and Google Fonts are OK to use, open to building a licensed font library for in-house use; typography treated as mission-critical (avoid trendy AI-default fonts)
+- [stated] Wants test runs on fictional companies covering varied use cases rather than pulling real past jobs
+- [stated] Judged round 1 outputs fully usable; wants it packaged as a reusable skill; next focus is an idea/seed-reference database so output is consistently unique and creative (sees this as potentially a multi-million-dollar product)
+- [stated] Has a Pantone coated/uncoated PDF (with RGB/CMYK equivalents) he uses to start spot-colour picks; Chenhui foil collection likely already imported in the Lovable site repo
+- [stated] Wants the vector engine run as its own set of Python scripts/service that the site calls (not built inside Lovable), kept in a private, non-public repo because it's his IP; fine paying roughly $0–20/month for hosting and wants guidance on hosting since he isn't a systems engineer
+- [stated] (Oct 2026) Hasn't yet checked output SVGs himself; keeps a human checking files before they're handed to China for production until the engine proves it makes truly clean print-ready vectors; would invest in a hosted server/GitHub setup only if it does; fine leaving the engine as is as long as it runs with his computer closed
+- [stated] (11 Oct 2026, settling his earlier indecision) Fine for the engine to build print-ready files in parallel with the proof, assuming v1 gets approved, and rebuild them if there are changes — as his human designers used to; often only one layer (e.g. foil mask or ink plate) needs redoing. Wants a check for customer-supplied vectors uploaded after payment so those only get separations/masks, bleed template, sizing and cleanup instead of a token-heavy redraw
+- [stated] (15 Oct 2026) Withdrew his rigid "never redraw customer files" rule: the goal is the cleanest, most accurate, production-ready file by whatever means (agent, human or both); accidental artifacts like jagged trace edges must never reach a foil/die/finish mask unless they're a deliberate creative choice; fine to ask customers once for their vector source files; would redesign most customer cards from scratch if he could; wants Peppermint paid for its expertise even when AI-assisted
+- [stated] (Oct 2026) Wants an ongoing system so teammates, admins and even vendors can flag poor print files in the admin panel, prompt Claude about issues or stylistic choices, and trigger regeneration, with original versions archived rather than overwritten
+- [stated] (10 Oct 2026) Wants the proofer and AI vector engine running in the cloud ASAP, not dependent on his computer; open to bringing in a programmer for that part. Had a previous programmer who was decent and responsive, but he's unsure how honest/thorough developers are and worries cheap developers cut corners or steer toward more billable hours
+- [stated] (10 Oct 2026) Agreed Google Cloud is fine for hosting the engine on its own server and private repo; asking whether he can build and launch it himself with Claude Code instead of hiring the Upwork programmer
+- [stated] (11 Oct 2026) Decided to collect developer quotes on Upwork for moving the engine to the cloud (including Pavlo Z., plus others invited), rather than going with one programmer straight away
+- [stated] (15 Oct 2026) Wants upscaling of low-res rasters (to 2K–4K) built into the pre-press and plate maker agent flow before any vectorizing; his own upscale tools are Nano Banana Pro, Topaz Gigapixel and Topaz Photo AI. Open to integrating Vectorizer.ai (raised by Tom) via API/MCP, or paying for subscriptions for Tom and Aurora, if it proves better than Recraft
+- [stated] (15 Oct 2026) Decided Nano Banana Pro 4K redraw is the default step before vectorizing low-res client rasters, for both 2D proofs and print-ready outputs (doesn't think plain 6x upscale is enough); fine if NB Pro redraws slightly, as long as it's crisp and clear
+- [stated] (15 Oct 2026) Short term, before hiring a programmer, wants the prepress proofing engine and vector engine as stable and autonomous as possible, entirely in the cloud and never waiting on his computer
