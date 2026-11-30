@@ -17,7 +17,6 @@ aliases: [Jin Kai, Jin Lin Kai, Jinlicai, JLC Print, 4/4, Morning Print]
 - [stated] "4/4" means 4OVER4.COM (Queens, NY; not 4over): Peppermint has an account there and has used it a few times over the years; Austin thinks it partly resells rather than producing everything in house, but still useful
 - [stated] "Morning Print" = MorningPrint (Seoul, South Korea): past vendor Austin used to send a lot of orders to
 - [stated] Refers to the plastic card factory RZX loosely as "RZX" or "Leon" (its contact); counts it among the plastic-focused manufacturers (not resellers) alongside Vigor
-FINAL WRITE
 - [stated] (Oct 2026) "Strongman Gold Card" (Shenzhen): Vigor told Austin they use this vendor; Austin suspects it is the metal-focused printer behind Vigor's metal cards and wants it quoted directly as a metal maker
 - [stated] SinaLite (Canada; Austin spells it loosely, e.g. "Sinelite", "Synolite", "CineLite"): Peppermint has a reseller account there (Austin holds the login); he wants Canadian customers' jobs/reprints produced inside Canada to avoid US–Canada import tax, with 4over as fallback (Oct 2026)
 - [stated] 4over's "16pt" soft touch (16PT Suede) becomes ~19–20pt once laminated; Peppermint calls it "20pt soft touch", 4over calls it 16pt — same stock (Nov 2026)
