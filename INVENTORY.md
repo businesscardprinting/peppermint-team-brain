@@ -12,17 +12,19 @@ Team account policy (kickoff Part 2.6):
 | --- | --- | --- |
 | **Peppermint Staff connector** (custom, `staff-mcp`) | Yes: the main way their Claude touches quotes, orders, vendors; each person signs in with their admin login; per-person switches in /admin/team/capabilities | Yes |
 | GitHub, `peppermint-team-brain` only | Read | Full (plus the private brain repo, on his seat only) |
-| Google Drive (Peppermint shared folders) | Read | Full |
-| Google Calendar (info@) | Bailey: read + book calls; others read | Full |
+| Google Drive (Peppermint shared folders) | Read + write, no deleting (give staff the Contributor role on the shared drive) | Full |
+| Google Calendar (info@) | Everyone: read + make changes | Full |
 | Gmail info@ | Read any time; send only as the logged fallback when the admin send fails or a guardrail wrongly blocks an important message (`docs/agent-ops/override-2026-11-29-staff-gmail-fallback.md`) | Full, sends gated |
 | Firecrawl | Yes, inside their cap | Yes |
-| Recraft, Higgsfield | Tom, Aurora, Bailey, with a monthly credit cap set inside those apps; max 2 renders per quote without Austin | Yes |
+| Recraft, Higgsfield | Everyone, Francis included (he fixes files when designers are offline), with a monthly credit cap set inside those apps; max 2 renders per quote without Austin | Yes |
 | Lovable (builds and database) | No | Yes |
 | Stripe, PayPal, Upwork, Adspirer, Cloudflare, Supabase, Composio, Buffer, ElevenLabs, Canva, Ahrefs, DataForSEO, Kive, TikTok, Wispr Flow, Lovable Peppermint | No | Yes |
 
 Notes:
 - **Composio** holds Gmail, Calendar and GitHub logins for the scheduled agents. Don't add it to the team org: one Composio login gives access to every account connected behind it.
 - **Kive, TikTok, Wispr Flow, Lovable Peppermint** weren't in the kickoff table; default is Austin only.
+
+**Under discussion (Austin, 30 Nov):** direct Lovable, Supabase, Stripe (read-only or coupons), Cloudflare, Composio for staff. Recommendation: staff reach quotes, orders, payment status, messages and coupon codes through the Peppermint Staff connector instead, so every action is logged under their name and the guardrails run.
 
 ## Scheduled agents
 
