@@ -10,10 +10,11 @@ Team account policy (kickoff Part 2.6):
 
 | Connector | Staff | Austin |
 | --- | --- | --- |
+| **Peppermint Staff connector** (custom, `staff-mcp`) | Yes: the main way their Claude touches quotes, orders, vendors; each person signs in with their admin login; per-person switches in /admin/team/capabilities | Yes |
 | GitHub, `peppermint-team-brain` only | Read | Full (plus the private brain repo, on his seat only) |
 | Google Drive (Peppermint shared folders) | Read | Full |
 | Google Calendar (info@) | Bailey: read + book calls; others read | Full |
-| Gmail info@ | No (they send through the admin) | Full, sends gated |
+| Gmail info@ | Read any time; send only as the logged fallback when the admin send fails or a guardrail wrongly blocks an important message (`docs/agent-ops/override-2026-11-29-staff-gmail-fallback.md`) | Full, sends gated |
 | Firecrawl | Yes, inside their cap | Yes |
 | Recraft, Higgsfield | Tom, Aurora, Bailey, with a monthly credit cap set inside those apps; max 2 renders per quote without Austin | Yes |
 | Lovable (builds and database) | No | Yes |
