@@ -122,7 +122,6 @@ sources: [cowork]
 - [stated] (Oct 2026) Wants a phone number required for every customer so the team can text them when a job stalls, plus a campaign telling existing customers that's how they'll be contacted.
 - [stated] (Oct 2026) Agent notifications now reach him via a Telegram bot and he likes it; wants the "kaching" sound only for orders, not for questions, status updates or notes.
 - [stated] (Oct 2026) info@printpeppermint.com is Print Peppermint's main email and always has been; every email address listed on the site should be info@, and he wants to keep it that way for now.
-- [stated] (Oct 2026) Wants Upwork jobs posted private (invite-only) from now on, so outsourcing agencies don't spam the inbox; fine paying for privacy if needed.
 - [stated] (Oct 2026) Wants the agent status/alert lists he gets on Telegram to also go to Francis (ideally via WhatsApp, as best possible), since Francis handles most of those items; Austin can still receive them too.
 - [stated] (15 Oct 2026, supersedes the line above) Owner/MAYDAY alerts should be split between [[francis]] and [[bailey]] to handle; they come to Austin only when they can't handle something. He wants to stay focused on business development.
 - [stated] (Oct 2026) Customer reminders/updates can go through the admin system on the customer's quote thread rather than a straight email; vendors are contacted through Gmail.
